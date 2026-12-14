@@ -14,6 +14,7 @@ const CATEGORIAS = [
   'Foto intraoral',
   'Foto extraoral',
   'Documento',
+  'Consentimiento',
   'Otro',
 ]
 

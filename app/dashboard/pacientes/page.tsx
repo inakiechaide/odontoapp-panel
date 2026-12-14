@@ -2,125 +2,186 @@
 
 import { useState } from 'react'
 import { useDebounce } from 'use-debounce'
-import { Search, UserPlus, ChevronRight } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
+import { Search, UserPlus, ChevronRight, PhoneCall, MessageCircle } from 'lucide-react'
 import Link from 'next/link'
+import api from '@/lib/api'
 import { usePatients } from '@/hooks/useData'
-import { INSURANCE_LABELS, formatDate } from '@/lib/utils'
-import type { InsuranceName } from '@/types'
+import { useObrasSociales, useClinic } from '@/hooks/useCatalog'
+import { cn, formatDate, money, waLink } from '@/lib/utils'
+
+type Vista = 'todos' | 'recall'
+
+function RecallLista() {
+  const [meses, setMeses] = useState(6)
+  const { data: clinic } = useClinic()
+  const { data, isLoading } = useQuery<{ inactivos: any[]; tratamientos: any[] }>({
+    queryKey: ['patients-recall', meses],
+    queryFn: async () => (await api.get('/patients/recall', { params: { meses } })).data,
+  })
+  const lugar = clinic?.nombre ? ` de ${clinic.nombre}` : ''
+  const msgControl = (n: string) => `Hola ${n}! Te escribimos del consultorio${lugar}. Ya pasó un tiempo desde tu último control, ¿querés que te demos un turno? 🦷`
+  const msgTrat = (n: string) => `Hola ${n}! Te escribimos del consultorio${lugar}. Quedó pendiente continuar tu tratamiento, ¿te damos un turno para seguir? 🦷`
+
+  const fila = (p: any, extra: string, msg: string) => {
+    const wa = waLink(p.telefonoWhatsapp, msg)
+    return (
+      <div key={p.id} className="flex items-center gap-3 px-5 py-3">
+        <div className="flex-1 min-w-0">
+          <Link href={`/dashboard/pacientes/${p.id}`} className="font-medium text-gray-900 hover:underline">{p.apellido}, {p.nombre}</Link>
+          <p className="text-xs text-gray-500 truncate">{extra}</p>
+        </div>
+        {wa ? (
+          <a href={wa} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-green-200 text-green-700 rounded-lg hover:bg-green-50">
+            <MessageCircle className="w-3.5 h-3.5" /> Escribir
+          </a>
+        ) : <span className="text-xs text-gray-400">Sin WhatsApp</span>}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+        Sin venir hace más de
+        <select value={meses} onChange={(e) => setMeses(Number(e.target.value))} className="px-2 py-1 border border-gray-300 rounded-lg text-sm">
+          {[3, 6, 9, 12, 18, 24].map((m) => <option key={m} value={m}>{m} meses</option>)}
+        </select>
+        <span className="text-gray-400">· solo pacientes sin turnos futuros</span>
+      </div>
+      {isLoading ? <p className="p-8 text-center text-gray-400">Cargando…</p> : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-white rounded-xl border border-gray-200">
+            <h3 className="px-5 py-3 border-b border-gray-100 font-semibold text-gray-800 text-sm">
+              Tratamiento sin terminar <span className="text-gray-400 font-normal">({data?.tratamientos.length ?? 0})</span>
+            </h3>
+            <div className="divide-y divide-gray-50 max-h-[60vh] overflow-y-auto">
+              {data?.tratamientos.length ? data.tratamientos.map((p) => fila(p, p.tratamientos, msgTrat(p.nombre)))
+                : <p className="p-6 text-center text-sm text-gray-400">Nadie con tratamientos pendientes sin turno</p>}
+            </div>
+          </div>
+          <div className="bg-white rounded-xl border border-gray-200">
+            <h3 className="px-5 py-3 border-b border-gray-100 font-semibold text-gray-800 text-sm">
+              Control vencido <span className="text-gray-400 font-normal">({data?.inactivos.length ?? 0})</span>
+            </h3>
+            <div className="divide-y divide-gray-50 max-h-[60vh] overflow-y-auto">
+              {data?.inactivos.length ? data.inactivos.map((p) => fila(p, `Última visita: ${formatDate(p.ultimaVisita)} · ${p.visitas} visita${p.visitas > 1 ? 's' : ''}`, msgControl(p.nombre)))
+                : <p className="p-6 text-center text-sm text-gray-400">Nadie con control vencido</p>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function PacientesPage() {
+  const router = useRouter()
+  const [vista, setVista] = useState<Vista>('todos')
   const [search, setSearch] = useState('')
+  const [obraSocial, setObraSocial] = useState('')
   const [page, setPage] = useState(1)
   const [debouncedSearch] = useDebounce(search, 400)
+  const { opciones, label: osLabel } = useObrasSociales()
 
-  const { data, isLoading } = usePatients({
-    q: debouncedSearch || undefined,
-    page,
-    limit: 20,
-  })
-
-  const patients = data?.data ?? []
+  const { data, isLoading } = usePatients({ q: debouncedSearch || undefined, obraSocial: obraSocial || undefined, page, limit: 20 })
+  const patients: any[] = data?.data ?? []
   const meta = data?.meta
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold text-gray-900">Pacientes</h1>
-        <Link href="/dashboard/pacientes/nuevo"
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700 transition-colors">
-          <UserPlus className="w-4 h-4" />
-          Nuevo paciente
+        <Link href="/dashboard/pacientes/nuevo" className="flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700">
+          <UserPlus className="w-4 h-4" /> Nuevo paciente
         </Link>
       </div>
 
-      {/* Buscador */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-        <input
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          placeholder="Buscar por nombre, DNI, teléfono..."
-          className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-        />
+      <div className="flex gap-1 border-b border-gray-200">
+        {([['todos', 'Todos'], ['recall', 'Volver a llamar']] as const).map(([v, l]) => (
+          <button key={v} onClick={() => setVista(v)}
+            className={cn('px-4 py-2 text-sm font-medium border-b-2 -mb-px flex items-center gap-1.5', vista === v ? 'border-brand-600 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700')}>
+            {v === 'recall' && <PhoneCall className="w-3.5 h-3.5" />} {l}
+          </button>
+        ))}
       </div>
 
-      {/* Tabla */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        {isLoading ? (
-          <div className="p-8 text-center text-gray-400">Cargando...</div>
-        ) : patients.length === 0 ? (
-          <div className="p-8 text-center text-gray-400">
-            {search ? `Sin resultados para "${search}"` : 'No hay pacientes registrados'}
+      {vista === 'recall' ? <RecallLista /> : (
+        <>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} placeholder="Buscar por nombre, DNI, teléfono…"
+                className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <select value={obraSocial} onChange={(e) => { setObraSocial(e.target.value); setPage(1) }}
+              className="px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" aria-label="Obra social">
+              <option value="">Todas las coberturas</option>
+              {opciones.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
           </div>
-        ) : (
-          <>
-            <div className="overflow-x-auto"><table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 bg-gray-50">
-                  <th className="text-left px-5 py-3 text-xs font-medium text-gray-500 uppercase">Paciente</th>
-                  <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase hidden md:table-cell">DNI</th>
-                  <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase hidden lg:table-cell">WhatsApp</th>
-                  <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase hidden lg:table-cell">Obra Social</th>
-                  <th className="w-10" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {patients.map((p) => (
-                  <tr key={p.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
-                          <span className="text-xs font-bold text-brand-700">
-                            {p.nombre[0]}{p.apellido[0]}
-                          </span>
-                        </div>
-                        <div>
-                          <p className="font-medium text-gray-900">{p.apellido}, {p.nombre}</p>
-                          <p className="text-xs text-gray-400">{p.email || '—'}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600 hidden md:table-cell">{p.dni || '—'}</td>
-                    <td className="px-4 py-3 text-gray-600 hidden lg:table-cell">{p.telefonoWhatsapp || '—'}</td>
-                    <td className="px-4 py-3 hidden lg:table-cell">
-                      {p.obraSocial ? (
-                        <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs rounded-full">
-                          {INSURANCE_LABELS[p.obraSocial]}
-                        </span>
-                      ) : <span className="text-gray-400">—</span>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Link href={`/dashboard/pacientes/${p.id}`}
-                        className="p-1 rounded hover:bg-gray-200 transition-colors inline-flex">
-                        <ChevronRight className="w-4 h-4 text-gray-400" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
 
-            {/* Paginación */}
-            {meta && meta.totalPages > 1 && (
-              <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100">
-                <span className="text-xs text-gray-400">
-                  {meta.total} pacientes · página {meta.page} de {meta.totalPages}
-                </span>
-                <div className="flex gap-2">
-                  <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
-                    className="px-3 py-1 text-xs border rounded hover:bg-gray-50 disabled:opacity-40">
-                    Anterior
-                  </button>
-                  <button onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))} disabled={page === meta.totalPages}
-                    className="px-3 py-1 text-xs border rounded hover:bg-gray-50 disabled:opacity-40">
-                    Siguiente
-                  </button>
-                </div>
-              </div>
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            {isLoading ? (
+              <div className="p-8 text-center text-gray-400">Cargando…</div>
+            ) : patients.length === 0 ? (
+              <div className="p-8 text-center text-gray-400">{search || obraSocial ? 'Sin resultados' : 'No hay pacientes registrados'}</div>
+            ) : (
+              <>
+                <div className="overflow-x-auto"><table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-gray-100 bg-gray-50 text-xs font-medium text-gray-500 uppercase">
+                      <th className="text-left px-5 py-3">Paciente</th>
+                      <th className="text-left px-4 py-3 hidden lg:table-cell">Cobertura</th>
+                      <th className="text-left px-4 py-3 hidden md:table-cell">Última visita</th>
+                      <th className="text-left px-4 py-3 hidden md:table-cell">Próximo turno</th>
+                      <th className="text-right px-4 py-3">Saldo</th>
+                      <th className="w-10" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {patients.map((p) => (
+                      <tr key={p.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => router.push(`/dashboard/pacientes/${p.id}`)}>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
+                              <span className="text-xs font-bold text-brand-700">{p.nombre[0]}{p.apellido[0]}</span>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-medium text-gray-900 truncate">{p.apellido}, {p.nombre}</p>
+                              <p className="text-xs text-gray-400 truncate">{[p.dni ? `DNI ${p.dni}` : null, p.telefonoWhatsapp].filter(Boolean).join(' · ') || '—'}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 hidden lg:table-cell">
+                          {p.obraSocial ? <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs rounded-full">{osLabel(p.obraSocial)}</span> : <span className="text-gray-400 text-xs">Particular</span>}
+                        </td>
+                        <td className="px-4 py-3 hidden md:table-cell text-gray-600">{p.ultimaVisita ? formatDate(p.ultimaVisita) : <span className="text-gray-400">—</span>}</td>
+                        <td className="px-4 py-3 hidden md:table-cell text-gray-600">{p.proximoTurno ? formatDate(p.proximoTurno, "dd/MM HH:mm") : <span className="text-gray-400">—</span>}</td>
+                        <td className={cn('px-4 py-3 text-right whitespace-nowrap', p.saldo > 0 ? 'text-red-700 font-medium' : p.saldo < 0 ? 'text-green-700' : 'text-gray-400')}>
+                          {p.saldo ? (p.saldo > 0 ? money(p.saldo) : `+${money(-p.saldo)}`) : '—'}
+                        </td>
+                        <td className="px-4 py-3"><ChevronRight className="w-4 h-4 text-gray-400" /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table></div>
+
+                {meta && meta.totalPages > 1 && (
+                  <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100">
+                    <span className="text-xs text-gray-400">{meta.total} pacientes · página {meta.page} de {meta.totalPages}</span>
+                    <div className="flex gap-2">
+                      <button onClick={() => setPage((x) => Math.max(1, x - 1))} disabled={page === 1} className="px-3 py-1 text-xs border rounded hover:bg-gray-50 disabled:opacity-40">Anterior</button>
+                      <button onClick={() => setPage((x) => Math.min(meta.totalPages, x + 1))} disabled={page === meta.totalPages} className="px-3 py-1 text-xs border rounded hover:bg-gray-50 disabled:opacity-40">Siguiente</button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

@@ -1,162 +1,264 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
-import {
-  Calendar, Users, Package, MessageSquare,
-  TrendingUp, AlertTriangle, CheckCircle, Clock
-} from 'lucide-react'
-import api from '@/lib/api'
-import { formatDate, formatTime, STATUS_COLORS, STATUS_LABELS } from '@/lib/utils'
-import { cn } from '@/lib/utils'
-import type { Appointment } from '@/types'
-import { useLowStockAlerts } from '@/hooks/useData'
+import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { format } from 'date-fns'
+import { es } from 'date-fns/locale'
+import {
+  Calendar, Package, MessageSquare, AlertTriangle, Clock, TrendingUp, Users, FileText,
+  Percent, UserX, Wallet, Armchair, Send, Check, Loader2,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import api from '@/lib/api'
+import { cn, formatTime, money, STATUS_COLORS, STATUS_LABELS } from '@/lib/utils'
+import { useLowStockAlerts } from '@/hooks/useData'
+import { useDentists, dentistName, useClinic } from '@/hooks/useCatalog'
+import { useUIStore } from '@/stores/ui.store'
 
-function StatCard({
-  title, value, icon: Icon, color, subtitle, href
-}: {
-  title: string; value: string | number; icon: React.ElementType
-  color: string; subtitle?: string; href?: string
+const DASH_DENTIST_KEY = 'odontoapp_dashboard_dentist'
+
+function Kpi({ title, value, sub, icon: Icon, color, onClick, href }: {
+  title: string; value: string | number; sub?: string; icon: React.ElementType; color: string; onClick?: () => void; href?: string
 }) {
-  const content = (
-    <div className={cn(
-      'bg-white rounded-xl border border-gray-200 p-5 hover:shadow-sm transition-shadow',
-      href && 'cursor-pointer'
-    )}>
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-gray-500">{title}</p>
-          <p className="text-2xl font-bold text-gray-900 mt-1">{value}</p>
-          {subtitle && <p className="text-xs text-gray-400 mt-1">{subtitle}</p>}
+  const body = (
+    <div className={cn('bg-white rounded-xl border border-gray-200 p-4 h-full transition-shadow', (onClick || href) && 'hover:shadow-sm hover:border-gray-300 cursor-pointer')}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs text-gray-500">{title}</p>
+          <p className="text-xl font-bold text-gray-900 mt-0.5 truncate">{value}</p>
+          {sub && <p className="text-xs text-gray-400 mt-0.5 truncate">{sub}</p>}
         </div>
-        <div className={cn('p-2 rounded-lg', color)}>
-          <Icon className="w-5 h-5" />
-        </div>
+        <div className={cn('p-2 rounded-lg flex-shrink-0', color)}><Icon className="w-4 h-4" /></div>
       </div>
     </div>
   )
-  return href ? <Link href={href}>{content}</Link> : content
+  if (href) return <Link href={href}>{body}</Link>
+  if (onClick) return <button onClick={onClick} className="text-left">{body}</button>
+  return body
 }
 
 export default function DashboardPage() {
-  const today = format(new Date(), 'yyyy-MM-dd')
+  const qc = useQueryClient()
+  const user = useUIStore((s) => s.user)
+  const openModal = useUIStore((s) => s.openModal)
+  const esDentista = user?.role === 'DENTIST'
+  const { data: dentists } = useDentists()
+  const { data: clinic } = useClinic()
+  const [dentistId, setDentistId] = useState('')
+  const [enviando, setEnviando] = useState<string | null>(null)
 
-  // Turnos de hoy
-  const { data: todayAppointments } = useQuery({
-    queryKey: ['appointments', 'today'],
-    queryFn: async () => {
-      const res = await api.get('/appointments', {
-        params: { from: today, to: today, limit: 50 }
-      })
-      return res.data
-    },
-    staleTime: 60_000,
+  useEffect(() => {
+    try { setDentistId(localStorage.getItem(DASH_DENTIST_KEY) || '') } catch { /* */ }
+  }, [])
+  const elegir = (v: string) => {
+    setDentistId(v)
+    try { v ? localStorage.setItem(DASH_DENTIST_KEY, v) : localStorage.removeItem(DASH_DENTIST_KEY) } catch { /* */ }
+  }
+
+  const { data, isLoading } = useQuery<any>({
+    queryKey: ['dashboard', dentistId],
+    queryFn: async () => (await api.get('/stats/dashboard', { params: { dentistId: dentistId || undefined } })).data,
+    refetchInterval: 60_000,
   })
-
-  // Stock bajo
   const { data: lowStock } = useLowStockAlerts()
-
-  // Conversaciones activas
   const { data: conversations } = useQuery({
     queryKey: ['conversations', 'inbox-count'],
-    queryFn: async () => {
-      const res = await api.get('/conversations', { params: { status: 'HUMANO', limit: 1 } })
-      return res.data
-    },
-    refetchInterval: 10_000,
+    queryFn: async () => (await api.get('/conversations', { params: { status: 'HUMANO', limit: 1 } })).data,
+    refetchInterval: 15_000,
   })
 
-  const appointments: Appointment[] = todayAppointments?.data ?? []
-  const confirmed = appointments.filter((a) => a.status === 'CONFIRMADO').length
-  const pending = appointments.filter((a) => a.status === 'PENDIENTE').length
+  const ind = data?.indicadores ?? {}
+  const hoy: any[] = data?.hoy ?? []
+  const sinConfirmar: any[] = data?.sinConfirmar ?? []
+  const sala: any[] = data?.salaEspera ?? []
   const humanConversations = conversations?.meta?.total ?? 0
+
+  const refrescar = () => {
+    qc.invalidateQueries({ queryKey: ['dashboard'] })
+    qc.invalidateQueries({ queryKey: ['agenda'] })
+  }
+
+  async function cambiarEstado(id: string, status: string) {
+    try {
+      await api.put(`/appointments/${id}/status`, { status })
+      toast.success(`Turno: ${(STATUS_LABELS as any)[status]}`)
+      refrescar()
+    } catch {
+      toast.error('No se pudo actualizar')
+    }
+  }
+
+  const mensajeConfirmacion = (a: any) => {
+    const lugar = clinic?.nombre ? ` en ${clinic.nombre}` : ''
+    return `Hola ${a.patient.nombre}! Te recordamos tu turno${lugar} el ${format(new Date(a.fechaHora), "EEEE d/MM 'a las' HH:mm", { locale: es })} hs. ¿Nos confirmás que venís? Respondé SI para confirmar o avisanos si no podés. 🦷`
+  }
+
+  async function pedirConfirmacion(a: any) {
+    if (!a.patient?.telefonoWhatsapp) return toast.error('El paciente no tiene WhatsApp cargado')
+    setEnviando(a.id)
+    try {
+      await api.post('/whatsapp/send', { phone: a.patient.telefonoWhatsapp, message: mensajeConfirmacion(a) })
+      toast.success(`Pedido de confirmación enviado a ${a.patient.nombre}`)
+    } catch {
+      toast.error('No se pudo enviar el WhatsApp')
+    } finally {
+      setEnviando(null)
+    }
+  }
+
+  async function pedirATodos() {
+    const con = sinConfirmar.filter((a) => a.patient?.telefonoWhatsapp)
+    if (!con.length) return toast.error('Ninguno tiene WhatsApp cargado')
+    if (!window.confirm(`¿Enviar pedido de confirmación a ${con.length} paciente${con.length > 1 ? 's' : ''}? Se mandan de a uno, con pausas.`)) return
+    setEnviando('todos')
+    let ok = 0
+    for (let i = 0; i < con.length; i++) {
+      const a = con[i]
+      if (i > 0) await new Promise((r) => setTimeout(r, 3000 + Math.random() * 3000))
+      try { await api.post('/whatsapp/send', { phone: a.patient.telefonoWhatsapp, message: mensajeConfirmacion(a) }); ok++ } catch { /* sigue */ }
+    }
+    setEnviando(null)
+    toast.success(`Pedidos enviados: ${ok} de ${con.length}`)
+  }
+
+  const pct = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v)}%`)
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-sm text-gray-500">{formatDate(new Date(), "EEEE d 'de' MMMM yyyy")}</p>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-sm text-gray-500 capitalize">{format(new Date(), "EEEE d 'de' MMMM yyyy", { locale: es })}</p>
+        </div>
+        {!esDentista && (dentists?.length ?? 0) > 1 && (
+          <select value={dentistId} onChange={(e) => elegir(e.target.value)} aria-label="Profesional"
+            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="">Todos los profesionales</option>
+            {dentists?.map((d) => <option key={d.id} value={d.id}>{dentistName(d)}</option>)}
+          </select>
+        )}
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Turnos hoy"
-          value={appointments.length}
-          icon={Calendar}
-          color="bg-blue-50 text-blue-600"
-          subtitle={`${confirmed} confirmados`}
-          href="/dashboard/agenda"
-        />
-        <StatCard
-          title="Sin confirmar"
-          value={pending}
-          icon={Clock}
-          color="bg-amber-50 text-amber-600"
-          subtitle="Pendientes de hoy"
-        />
-        <StatCard
-          title="WhatsApp"
-          value={humanConversations}
-          icon={MessageSquare}
-          color="bg-green-50 text-green-600"
-          subtitle="Requieren atención"
-          href="/dashboard/inbox"
-        />
-        <StatCard
-          title="Stock bajo"
-          value={lowStock?.length ?? 0}
-          icon={Package}
-          color="bg-red-50 text-red-600"
-          subtitle="Insumos críticos"
-          href="/dashboard/inventario"
-        />
+      {/* Indicadores */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+        <Kpi title="Turnos hoy" value={isLoading ? '…' : ind.turnosHoy ?? 0} sub={`${ind.confirmadosHoy ?? 0} confirmados`} icon={Calendar} color="bg-blue-50 text-blue-600" href="/dashboard/agenda" />
+        <Kpi title="Sin confirmar (3 días)" value={sinConfirmar.length} sub="Pedir confirmación" icon={Clock} color="bg-amber-50 text-amber-600"
+          onClick={() => document.getElementById('sin-confirmar')?.scrollIntoView({ behavior: 'smooth' })} />
+        <Kpi title="Ocupación de hoy" value={pct(ind.ocupacionHoy)} sub="Minutos con turno / horario" icon={Percent} color="bg-indigo-50 text-indigo-600" href="/dashboard/agenda" />
+        <Kpi title="Ausentismo (30 días)" value={pct(ind.ausentismo30d)} sub="Ausentes sobre turnos" icon={UserX} color="bg-rose-50 text-rose-600" />
+        <Kpi title="Ingresos de hoy" value={money(ind.ingresosHoy ?? 0)} sub="Ver caja" icon={Wallet} color="bg-emerald-50 text-emerald-600" href="/dashboard/caja" />
+        <Kpi title="Ingresos del mes" value={money(ind.ingresosMes ?? 0)} icon={TrendingUp} color="bg-emerald-50 text-emerald-600" href="/dashboard/caja" />
+        <Kpi title="Pacientes nuevos (mes)" value={ind.pacientesNuevosMes ?? 0} icon={Users} color="bg-sky-50 text-sky-600" href="/dashboard/pacientes" />
+        <Kpi title="Presupuestos sin aceptar" value={ind.presupuestosPendientes ?? 0} icon={FileText} color="bg-orange-50 text-orange-600" href="/dashboard/pacientes" />
+        <Kpi title="WhatsApp" value={humanConversations} sub="Requieren atención" icon={MessageSquare} color="bg-green-50 text-green-600" href="/dashboard/inbox" />
+        <Kpi title="Stock bajo" value={lowStock?.length ?? 0} sub="Insumos críticos" icon={Package} color="bg-red-50 text-red-600" href="/dashboard/inventario" />
       </div>
 
-      {/* Turnos del día */}
-      <div className="bg-white rounded-xl border border-gray-200">
-        <div className="flex items-center justify-between p-5 border-b border-gray-100">
-          <h2 className="font-semibold text-gray-900">Agenda de hoy</h2>
-          <Link href="/dashboard/agenda" className="text-sm text-brand-600 hover:underline">
-            Ver agenda completa →
-          </Link>
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        {/* Sala de espera */}
+        <div className="bg-white rounded-xl border border-gray-200">
+          <div className="flex items-center gap-2 p-4 border-b border-gray-100">
+            <Armchair className="w-4 h-4 text-violet-600" />
+            <h2 className="font-semibold text-gray-900">Sala de espera y en atención</h2>
+          </div>
+          {sala.length === 0 ? (
+            <p className="p-6 text-center text-sm text-gray-400">Nadie esperando</p>
+          ) : (
+            <div className="divide-y divide-gray-50">
+              {sala.map((a) => (
+                <div key={a.id} className="flex items-center gap-3 p-3">
+                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => openModal('appointment-detail', { appointmentId: a.id })}>
+                    <p className="text-sm font-medium text-gray-900 truncate">{a.patient.nombre} {a.patient.apellido}</p>
+                    <p className="text-xs text-gray-400">{formatTime(a.fechaHora)} · {a.dentist.user.nombre} {a.dentist.user.apellido}</p>
+                  </div>
+                  {a.status === 'EN_SALA' ? (
+                    <button onClick={() => cambiarEstado(a.id, 'EN_CURSO')} className="px-2.5 py-1.5 text-xs bg-brand-600 text-white rounded-lg hover:bg-brand-700">Pasar</button>
+                  ) : (
+                    <span className={cn('px-2 py-1 rounded-full text-xs font-medium border', STATUS_COLORS[a.status as keyof typeof STATUS_COLORS])}>{(STATUS_LABELS as any)[a.status]}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {appointments.length === 0 ? (
+        {/* Sin confirmar */}
+        <div id="sin-confirmar" className="bg-white rounded-xl border border-gray-200 xl:col-span-2">
+          <div className="flex items-center justify-between gap-2 p-4 border-b border-gray-100">
+            <h2 className="font-semibold text-gray-900">Sin confirmar · hoy y próximos 2 días</h2>
+            {sinConfirmar.length > 0 && (
+              <button onClick={pedirATodos} disabled={!!enviando} className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-green-200 text-green-700 rounded-lg hover:bg-green-50 disabled:opacity-60">
+                {enviando === 'todos' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Pedir confirmación a todos
+              </button>
+            )}
+          </div>
+          {sinConfirmar.length === 0 ? (
+            <p className="p-6 text-center text-sm text-gray-400">Todos los turnos próximos están confirmados</p>
+          ) : (
+            <div className="divide-y divide-gray-50 max-h-80 overflow-y-auto">
+              {sinConfirmar.map((a) => (
+                <div key={a.id} className="flex flex-wrap items-center gap-3 p-3">
+                  <div className="w-24 flex-shrink-0 text-sm">
+                    <p className="font-semibold text-gray-900 capitalize">{format(new Date(a.fechaHora), 'EEE d/MM', { locale: es })}</p>
+                    <p className="text-xs text-gray-500">{formatTime(a.fechaHora)}</p>
+                  </div>
+                  <div className="flex-1 min-w-[140px] cursor-pointer" onClick={() => openModal('appointment-detail', { appointmentId: a.id })}>
+                    <p className="text-sm font-medium text-gray-900 truncate">{a.patient.nombre} {a.patient.apellido}</p>
+                    <p className="text-xs text-gray-400 truncate">{a.patient.telefonoWhatsapp || 'Sin WhatsApp'} · {a.dentist.user.nombre} {a.dentist.user.apellido}</p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button onClick={() => pedirConfirmacion(a)} disabled={!a.patient.telefonoWhatsapp || !!enviando}
+                      className="flex items-center gap-1 px-2.5 py-1.5 text-xs border border-green-200 text-green-700 rounded-lg hover:bg-green-50 disabled:opacity-40">
+                      {enviando === a.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Pedir
+                    </button>
+                    <button onClick={() => cambiarEstado(a.id, 'CONFIRMADO')} className="flex items-center gap-1 px-2.5 py-1.5 text-xs border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50">
+                      <Check className="w-3.5 h-3.5" /> Confirmó
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Agenda de hoy */}
+      <div className="bg-white rounded-xl border border-gray-200">
+        <div className="flex items-center justify-between p-4 border-b border-gray-100">
+          <h2 className="font-semibold text-gray-900">Agenda de hoy</h2>
+          <Link href="/dashboard/agenda" className="text-sm text-brand-600 hover:underline">Ver agenda completa →</Link>
+        </div>
+        {hoy.length === 0 ? (
           <div className="p-8 text-center text-gray-400">
             <Calendar className="w-10 h-10 mx-auto mb-2 opacity-40" />
             <p>No hay turnos para hoy</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-50">
-            {appointments.slice(0, 8).map((appt) => (
-              <div key={appt.id} className="flex items-center gap-4 p-4 hover:bg-gray-50">
+            {hoy.map((appt) => (
+              <button key={appt.id} onClick={() => openModal('appointment-detail', { appointmentId: appt.id })}
+                className="w-full flex items-center gap-4 p-3.5 hover:bg-gray-50 text-left">
                 <div className="text-center w-14 flex-shrink-0">
                   <p className="text-sm font-bold text-gray-900">{formatTime(appt.fechaHora)}</p>
                   <p className="text-xs text-gray-400">{appt.duracionMin}min</p>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">
+                  <p className="text-sm font-medium text-gray-900 truncate flex items-center gap-1.5">
                     {appt.patient.nombre} {appt.patient.apellido}
+                    {appt.patient.alergias?.length > 0 && <AlertTriangle className="w-3.5 h-3.5 text-red-500" aria-label="Tiene alergias" />}
                   </p>
-                  <p className="text-xs text-gray-400 truncate">
-                    {appt.tipoTratamiento || 'Consulta'} · {appt.dentist.user.nombre} {appt.dentist.user.apellido}
-                  </p>
+                  <p className="text-xs text-gray-400 truncate">{appt.tipoTratamiento || 'Consulta'} · {appt.dentist.user.nombre} {appt.dentist.user.apellido}</p>
                 </div>
-                <span className={cn(
-                  'px-2 py-1 rounded-full text-xs font-medium border flex-shrink-0',
-                  STATUS_COLORS[appt.status]
-                )}>
-                  {STATUS_LABELS[appt.status]}
+                <span className={cn('px-2 py-1 rounded-full text-xs font-medium border flex-shrink-0', STATUS_COLORS[appt.status as keyof typeof STATUS_COLORS])}>
+                  {(STATUS_LABELS as any)[appt.status] ?? appt.status}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Alertas de stock */}
       {(lowStock?.length ?? 0) > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-3">
@@ -167,15 +269,11 @@ export default function DashboardPage() {
             {lowStock!.slice(0, 4).map((item) => (
               <div key={item.id} className="flex items-center justify-between text-sm">
                 <span className="text-red-700">{item.nombre}</span>
-                <span className="text-red-600 font-medium">
-                  {Number(item.stockActual).toFixed(1)} / mín {Number(item.stockMinimo).toFixed(1)} {item.unidadMedida}
-                </span>
+                <span className="text-red-600 font-medium">{Number(item.stockActual).toFixed(1)} / mín {Number(item.stockMinimo).toFixed(1)} {item.unidadMedida}</span>
               </div>
             ))}
           </div>
-          <Link href="/dashboard/inventario" className="mt-3 inline-block text-sm text-red-600 underline">
-            Ver inventario completo
-          </Link>
+          <Link href="/dashboard/inventario" className="mt-3 inline-block text-sm text-red-600 underline">Ver inventario completo</Link>
         </div>
       )}
     </div>

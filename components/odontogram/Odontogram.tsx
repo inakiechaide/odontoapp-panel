@@ -522,3 +522,10 @@ export function Odontogram({ value = [], onChange, readOnly = false }: Props) {
     </div>
   )
 }
+
+// Nombre legible de una marca (para presupuestos e historial)
+export function prestacionLabel(tipo?: string): string {
+  const { p, grado } = presDe(tipo)
+  if (!p) return tipo ?? 'Prestación'
+  return grado ? `${p.label} (grado ${grado})` : p.label
+}

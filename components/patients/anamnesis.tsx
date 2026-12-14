@@ -1,0 +1,220 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, History, Save, X } from 'lucide-react'
+import { toast } from 'sonner'
+import api from '@/lib/api'
+import { cn, formatDateTime } from '@/lib/utils'
+
+// Antecedentes que se muestran como alerta en la ficha y en el turno
+export const ANAMNESIS_ALERTAS: { key: string; label: string; detalle?: string }[] = [
+  { key: 'anticoagulantes', label: 'Toma anticoagulantes / antiagregantes', detalle: '¿Cuál?' },
+  { key: 'coagulacion', label: 'Trastornos de coagulación / sangrado' },
+  { key: 'diabetes', label: 'Diabetes', detalle: 'Tipo / control' },
+  { key: 'hipertension', label: 'Hipertensión' },
+  { key: 'cardiopatia', label: 'Cardiopatía / valvulopatía', detalle: '¿Cuál?' },
+  { key: 'endocarditis', label: 'Requiere profilaxis antibiótica (endocarditis)' },
+  { key: 'marcapasos', label: 'Marcapasos' },
+  { key: 'embarazo', label: 'Embarazo', detalle: 'Semanas' },
+  { key: 'lactancia', label: 'Lactancia' },
+  { key: 'asma', label: 'Asma / problemas respiratorios' },
+  { key: 'epilepsia', label: 'Epilepsia / convulsiones' },
+  { key: 'infecciosas', label: 'Hepatitis, HIV u otra infectocontagiosa', detalle: '¿Cuál?' },
+  { key: 'bifosfonatos', label: 'Toma o tomó bifosfonatos' },
+  { key: 'radioterapia', label: 'Radioterapia de cabeza y cuello' },
+  { key: 'anestesia', label: 'Reacción a anestesia local' },
+  { key: 'inmunosupresion', label: 'Inmunosupresión / corticoides crónicos' },
+]
+
+// Otros antecedentes (no generan alerta)
+export const ANAMNESIS_OTROS: { key: string; label: string }[] = [
+  { key: 'tabaquismo', label: 'Fuma' },
+  { key: 'bruxismo', label: 'Bruxismo' },
+  { key: 'tiroides', label: 'Tiroides' },
+  { key: 'renal', label: 'Enfermedad renal' },
+  { key: 'hepatica', label: 'Enfermedad hepática' },
+  { key: 'gastrico', label: 'Problemas gástricos' },
+  { key: 'psiquiatrico', label: 'Tratamiento psiquiátrico' },
+]
+
+export interface AnamnesisData {
+  flags?: Record<string, boolean>
+  detalles?: Record<string, string>
+  alergias?: string[]
+  medicacion?: string
+  cirugias?: string
+  antecedentes?: string
+  observaciones?: string
+}
+
+export function alertasDe(data?: AnamnesisData | null, alergiasFicha?: string[]): string[] {
+  const out: string[] = []
+  const alergias = Array.from(new Set([...(alergiasFicha ?? []), ...(data?.alergias ?? [])].map((a) => a.trim()).filter(Boolean)))
+  alergias.forEach((a) => out.push(`Alergia: ${a}`))
+  for (const a of ANAMNESIS_ALERTAS) {
+    if (data?.flags?.[a.key]) {
+      const det = data.detalles?.[a.key]?.trim()
+      out.push(det ? `${a.label} (${det})` : a.label)
+    }
+  }
+  return out
+}
+
+export function AlertBanner({ alertas }: { alertas: string[] }) {
+  if (!alertas.length) return null
+  return (
+    <div className="p-3 rounded-xl bg-red-50 border border-red-200">
+      <p className="text-sm font-semibold text-red-800 flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Alertas clínicas</p>
+      <div className="flex flex-wrap gap-1.5 mt-1.5">
+        {alertas.map((a) => <span key={a} className="px-2 py-0.5 bg-white border border-red-200 text-red-700 text-xs rounded-full">{a}</span>)}
+      </div>
+    </div>
+  )
+}
+
+export function useAnamnesis(patientId: string) {
+  return useQuery<{ vigente: { data: AnamnesisData; createdAt: string; createdByNombre: string | null } | null; versiones: any[] }>({
+    queryKey: ['patient-anamnesis', patientId],
+    queryFn: async () => (await api.get(`/patients/${patientId}/anamnesis`)).data,
+    enabled: !!patientId,
+  })
+}
+
+export function AnamnesisTab({ patientId, alergiasFicha }: { patientId: string; alergiasFicha?: string[] }) {
+  const qc = useQueryClient()
+  const { data, isLoading } = useAnamnesis(patientId)
+  const [f, setF] = useState<AnamnesisData>({ flags: {}, detalles: {}, alergias: [] })
+  const [alergiaInput, setAlergiaInput] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [verHistorial, setVerHistorial] = useState(false)
+
+  useEffect(() => {
+    const v = data?.vigente?.data
+    setF({
+      flags: v?.flags ?? {},
+      detalles: v?.detalles ?? {},
+      alergias: Array.from(new Set([...(v?.alergias ?? []), ...(alergiasFicha ?? [])])),
+      medicacion: v?.medicacion ?? '',
+      cirugias: v?.cirugias ?? '',
+      antecedentes: v?.antecedentes ?? '',
+      observaciones: v?.observaciones ?? '',
+    })
+  }, [data, alergiasFicha])
+
+  const toggle = (k: string) => setF((p) => ({ ...p, flags: { ...p.flags, [k]: !p.flags?.[k] } }))
+  const setDet = (k: string, v: string) => setF((p) => ({ ...p, detalles: { ...p.detalles, [k]: v } }))
+  const addAlergia = () => {
+    const a = alergiaInput.trim()
+    if (a && !f.alergias?.includes(a)) setF((p) => ({ ...p, alergias: [...(p.alergias ?? []), a] }))
+    setAlergiaInput('')
+  }
+
+  async function guardar() {
+    setSaving(true)
+    try {
+      await api.put(`/patients/${patientId}/anamnesis`, { data: f })
+      toast.success('Anamnesis guardada (nueva versión)')
+      qc.invalidateQueries({ queryKey: ['patient-anamnesis', patientId] })
+      qc.invalidateQueries({ queryKey: ['patients', patientId] })
+    } catch {
+      toast.error('No se pudo guardar la anamnesis')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (isLoading) return <div className="p-8 text-center text-gray-400">Cargando…</div>
+  const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
+
+  const renderCheck = (k: string, label: string, detalle?: string) => (
+    <div key={k} className={cn('rounded-lg border p-2.5', f.flags?.[k] ? 'border-red-200 bg-red-50/60' : 'border-gray-200')}>
+      <label className="flex items-center gap-2 text-sm text-gray-800 cursor-pointer">
+        <input type="checkbox" checked={!!f.flags?.[k]} onChange={() => toggle(k)} className="rounded" />
+        {label}
+      </label>
+      {detalle && f.flags?.[k] && (
+        <input value={f.detalles?.[k] ?? ''} onChange={(e) => setDet(k, e.target.value)} placeholder={detalle} className={cn(input, 'mt-2 py-1.5')} />
+      )}
+    </div>
+  )
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-gray-500">
+          {data?.vigente
+            ? <>Última actualización: {formatDateTime(data.vigente.createdAt)}{data.vigente.createdByNombre ? ` por ${data.vigente.createdByNombre}` : ''}</>
+            : 'Todavía no se cargó la anamnesis de este paciente.'}
+        </p>
+        <div className="flex gap-2">
+          {(data?.versiones?.length ?? 0) > 1 && (
+            <button onClick={() => setVerHistorial((v) => !v)} className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-50">
+              <History className="w-3.5 h-3.5" /> Versiones
+            </button>
+          )}
+          <button onClick={guardar} disabled={saving} className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white rounded-lg text-sm hover:bg-brand-700 disabled:opacity-60">
+            <Save className="w-3.5 h-3.5" /> {saving ? 'Guardando…' : 'Guardar'}
+          </button>
+        </div>
+      </div>
+
+      {verHistorial && (
+        <div className="bg-gray-50 rounded-xl border border-gray-200 p-3 text-sm space-y-1">
+          {data?.versiones.map((v: any) => (
+            <p key={v.id} className="text-gray-600">
+              {formatDateTime(v.createdAt)} · {v.createdByNombre ?? '—'} · {alertasDe(v.data).length} alertas
+            </p>
+          ))}
+          <p className="text-xs text-gray-400">Cada vez que se guarda queda una versión nueva; las anteriores no se modifican.</p>
+        </div>
+      )}
+
+      <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
+        <h3 className="font-semibold text-gray-800 text-sm">Alergias</h3>
+        <div className="flex gap-2">
+          <input value={alergiaInput} onChange={(e) => setAlergiaInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addAlergia())} className={input} placeholder="Ej: Penicilina, látex, AINEs" />
+          <button type="button" onClick={addAlergia} className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm">Agregar</button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(f.alergias ?? []).length === 0 && <span className="text-sm text-gray-400">Sin alergias conocidas</span>}
+          {(f.alergias ?? []).map((a) => (
+            <span key={a} className="flex items-center gap-1 px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 text-xs rounded-full">
+              {a}
+              <button type="button" onClick={() => setF((p) => ({ ...p, alergias: (p.alergias ?? []).filter((x) => x !== a) }))}><X className="w-3 h-3" /></button>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <h3 className="font-semibold text-gray-800 text-sm mb-3">Antecedentes de riesgo <span className="font-normal text-gray-400">(se muestran como alerta)</span></h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          {ANAMNESIS_ALERTAS.map((a) => renderCheck(a.key, a.label, a.detalle))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <h3 className="font-semibold text-gray-800 text-sm mb-3">Otros antecedentes</h3>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          {ANAMNESIS_OTROS.map((a) => renderCheck(a.key, a.label))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {([
+          ['medicacion', 'Medicación actual'],
+          ['cirugias', 'Cirugías / internaciones previas'],
+          ['antecedentes', 'Otras enfermedades'],
+          ['observaciones', 'Observaciones'],
+        ] as const).map(([k, l]) => (
+          <div key={k}>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{l}</label>
+            <textarea value={(f as any)[k] ?? ''} onChange={(e) => setF((p) => ({ ...p, [k]: e.target.value }))} rows={3} className={cn(input, 'resize-none')} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

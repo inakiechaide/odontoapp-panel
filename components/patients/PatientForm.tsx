@@ -1,240 +1,302 @@
 'use client'
 
-import { useForm, Controller } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { useState } from 'react'
-import { validateCuil, INSURANCE_LABELS } from '@/lib/utils'
-import type { Patient, InsuranceName } from '@/types'
+// Formulario único de paciente: se usa en "Nuevo paciente", en el alta rápida
+// desde la agenda (modo compacto) y para editar la ficha.
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { AlertTriangle, X } from 'lucide-react'
+import api from '@/lib/api'
+import { cn, normalizeArPhone, validateCuil } from '@/lib/utils'
+import { useObrasSociales } from '@/hooks/useCatalog'
+import type { Patient } from '@/types'
 
-const INSURANCE_OPTIONS = Object.entries(INSURANCE_LABELS) as [InsuranceName, string][]
-
-const patientSchema = z.object({
-  nombre: z.string().min(2, 'Mínimo 2 caracteres').max(100),
-  apellido: z.string().min(2, 'Mínimo 2 caracteres').max(100),
-  dni: z.string()
-    .regex(/^\d{7,8}$/, 'DNI: 7 u 8 dígitos sin puntos')
-    .optional().or(z.literal('')),
-  cuil: z.string()
-    .refine((v) => !v || validateCuil(v), 'CUIL inválido (dígito verificador incorrecto)')
-    .optional().or(z.literal('')),
-  telefonoWhatsapp: z.string()
-    .regex(/^\+54\s?9?\s?\d{2,4}\s?\d{4}-?\d{4}$|^\+549\d{10}$/, 'Formato: +54 9 11 XXXX-XXXX')
-    .optional().or(z.literal('')),
-  email: z.string().email('Email inválido').optional().or(z.literal('')),
-  fechaNacimiento: z.string().optional(),
-  direccion: z.string().optional(),
-  localidad: z.string().optional(),
-  provincia: z.string().optional(),
-  obraSocial: z.string().optional(),
-  nroAfiliado: z.string().optional(),
-  planObraSocial: z.string().optional(),
-  alergias: z.string().optional(), // comma-separated
-  medicacionActual: z.string().optional(),
-  notasMedicas: z.string().optional(),
-})
-
-type PatientFormData = z.infer<typeof patientSchema>
-
-interface PatientFormProps {
-  defaultValues?: Partial<Patient>
-  onSubmit: (data: Record<string, unknown>) => Promise<void>
-  isLoading?: boolean
+export interface PatientFormValues {
+  nombre: string
+  apellido: string
+  dni: string
+  cuil: string
+  telefonoWhatsapp: string
+  email: string
+  fechaNacimiento: string
+  direccion: string
+  localidad: string
+  provincia: string
+  obraSocial: string
+  nroAfiliado: string
+  planObraSocial: string
+  alergias: string[]
 }
 
-export function PatientForm({ defaultValues, onSubmit, isLoading }: PatientFormProps) {
+interface Duplicate {
+  id: string
+  nombre: string
+  apellido: string
+  dni?: string | null
+  telefonoWhatsapp?: string | null
+}
+
+interface PatientFormProps {
+  defaultValues?: Partial<Patient> | Partial<PatientFormValues>
+  onSubmit: (data: Record<string, unknown>) => Promise<void>
+  isLoading?: boolean
+  compact?: boolean
+  submitLabel?: string
+  onCancel?: () => void
+  excludeId?: string
+}
+
+function initial(d?: Partial<Patient> | Partial<PatientFormValues>): PatientFormValues {
+  const v = (d ?? {}) as any
+  return {
+    nombre: v.nombre ?? '',
+    apellido: v.apellido ?? '',
+    dni: v.dni ?? '',
+    cuil: v.cuil ?? '',
+    telefonoWhatsapp: v.telefonoWhatsapp ?? '',
+    email: v.email ?? '',
+    fechaNacimiento: v.fechaNacimiento ? String(v.fechaNacimiento).slice(0, 10) : '',
+    direccion: v.direccion ?? '',
+    localidad: v.localidad ?? '',
+    provincia: v.provincia ?? 'Buenos Aires',
+    obraSocial: v.obraSocial ?? '',
+    nroAfiliado: v.nroAfiliado ?? '',
+    planObraSocial: v.planObraSocial ?? '',
+    alergias: Array.isArray(v.alergias) ? v.alergias : [],
+  }
+}
+
+export function PatientForm({
+  defaultValues, onSubmit, isLoading, compact, submitLabel, onCancel, excludeId,
+}: PatientFormProps) {
+  const [f, setF] = useState<PatientFormValues>(() => initial(defaultValues))
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const [alergiaInput, setAlergiaInput] = useState('')
-  const [alergias, setAlergias] = useState<string[]>(defaultValues?.alergias ?? [])
+  const [dupes, setDupes] = useState<Duplicate[]>([])
+  const { opciones } = useObrasSociales()
 
-  const {
-    register, handleSubmit, watch,
-    formState: { errors }
-  } = useForm<PatientFormData>({
-    resolver: zodResolver(patientSchema),
-    defaultValues: {
-      nombre: defaultValues?.nombre ?? '',
-      apellido: defaultValues?.apellido ?? '',
-      dni: defaultValues?.dni ?? '',
-      cuil: defaultValues?.cuil ?? '',
-      telefonoWhatsapp: defaultValues?.telefonoWhatsapp ?? '',
-      email: defaultValues?.email ?? '',
-      fechaNacimiento: defaultValues?.fechaNacimiento?.split('T')[0] ?? '',
-      direccion: defaultValues?.direccion ?? '',
-      localidad: defaultValues?.localidad ?? '',
-      provincia: defaultValues?.provincia ?? 'Buenos Aires',
-      obraSocial: defaultValues?.obraSocial ?? '',
-      nroAfiliado: defaultValues?.nroAfiliado ?? '',
-      planObraSocial: defaultValues?.planObraSocial ?? '',
-      notasMedicas: defaultValues?.notasMedicas ?? '',
-    },
-  })
+  useEffect(() => { setF(initial(defaultValues)) }, [defaultValues])
 
-  const obraSocialValue = watch('obraSocial')
+  const set = (k: keyof PatientFormValues, v: any) => setF((p) => ({ ...p, [k]: v }))
+  const telNorm = useMemo(() => normalizeArPhone(f.telefonoWhatsapp), [f.telefonoWhatsapp])
+  const planes = opciones.find((o) => o.value === f.obraSocial)?.planes ?? []
+  const tieneOS = !!f.obraSocial && f.obraSocial !== 'PARTICULAR'
 
-  const handleFormSubmit = async (data: PatientFormData) => {
-    await onSubmit(({
-      ...data,
-      dni: data.dni || undefined,
-      cuil: data.cuil || undefined,
-      telefonoWhatsapp: data.telefonoWhatsapp || undefined,
-      email: data.email || undefined,
-      obraSocial: (data.obraSocial as InsuranceName | undefined) || undefined,
-      alergias,
-      fechaNacimiento: data.fechaNacimiento || undefined,
-    }) as Partial<Patient>)
+  // Aviso de posibles duplicados (DNI, WhatsApp o mismo nombre y apellido)
+  async function checkDupes() {
+    const params: Record<string, string> = {}
+    if (/^\d{7,8}$/.test(f.dni)) params.dni = f.dni
+    if (telNorm) params.telefono = telNorm
+    if (f.nombre.trim().length >= 2 && f.apellido.trim().length >= 2) {
+      params.nombre = f.nombre.trim()
+      params.apellido = f.apellido.trim()
+    }
+    if (!Object.keys(params).length) return setDupes([])
+    if (excludeId) params.excludeId = excludeId
+    try {
+      const r = await api.get('/patients/check-duplicates', { params })
+      setDupes(Array.isArray(r.data) ? r.data : [])
+    } catch { /* el aviso es opcional */ }
+  }
+
+  function validate(): boolean {
+    const e: Record<string, string> = {}
+    if (f.nombre.trim().length < 2) e.nombre = 'Mínimo 2 letras'
+    if (f.apellido.trim().length < 2) e.apellido = 'Mínimo 2 letras'
+    if (f.dni && !/^\d{7,8}$/.test(f.dni)) e.dni = '7 u 8 números, sin puntos'
+    if (f.cuil && !validateCuil(f.cuil)) e.cuil = 'CUIL inválido'
+    if (f.telefonoWhatsapp && !telNorm) e.telefonoWhatsapp = 'Cargalo con característica y número (ej: 249 412-3456)'
+    if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) e.email = 'Email inválido'
+    setErrors(e)
+    return Object.keys(e).length === 0
+  }
+
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault()
+    if (!validate()) return
+    await onSubmit({
+      nombre: f.nombre.trim(),
+      apellido: f.apellido.trim(),
+      dni: f.dni || undefined,
+      cuil: f.cuil ? f.cuil.replace(/\D/g, '') : undefined,
+      telefonoWhatsapp: telNorm || undefined,
+      email: f.email.trim() || undefined,
+      fechaNacimiento: f.fechaNacimiento || undefined,
+      direccion: f.direccion.trim() || undefined,
+      localidad: f.localidad.trim() || undefined,
+      provincia: f.provincia.trim() || undefined,
+      obraSocial: f.obraSocial || undefined,
+      nroAfiliado: tieneOS ? f.nroAfiliado.trim() || undefined : undefined,
+      planObraSocial: tieneOS ? f.planObraSocial.trim() || undefined : undefined,
+      alergias: f.alergias,
+    })
   }
 
   const addAlergia = () => {
-    if (alergiaInput.trim() && !alergias.includes(alergiaInput.trim())) {
-      setAlergias([...alergias, alergiaInput.trim()])
-      setAlergiaInput('')
-    }
+    const a = alergiaInput.trim()
+    if (a && !f.alergias.includes(a)) set('alergias', [...f.alergias, a])
+    setAlergiaInput('')
   }
 
-  const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent'
-  const errorClass = 'text-red-500 text-xs mt-1'
-  const labelClass = 'block text-sm font-medium text-gray-700 mb-1'
+  const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent'
+  const label = 'block text-sm font-medium text-gray-700 mb-1'
+  const err = (k: string) => errors[k] && <p className="text-red-500 text-xs mt-1">{errors[k]}</p>
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-5">
-
-      {/* Nombre y Apellido */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className={labelClass}>Nombre *</label>
-          <input {...register('nombre')} className={inputClass} placeholder="María" />
-          {errors.nombre && <p className={errorClass}>{errors.nombre.message}</p>}
+          <label className={label}>Nombre *</label>
+          <input value={f.nombre} onChange={(e) => set('nombre', e.target.value)} onBlur={checkDupes}
+            className={input} placeholder="María" autoFocus={compact} />
+          {err('nombre')}
         </div>
         <div>
-          <label className={labelClass}>Apellido *</label>
-          <input {...register('apellido')} className={inputClass} placeholder="González" />
-          {errors.apellido && <p className={errorClass}>{errors.apellido.message}</p>}
-        </div>
-      </div>
-
-      {/* DNI y CUIL */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>DNI</label>
-          <input {...register('dni')} className={inputClass} placeholder="35123456" maxLength={8} />
-          {errors.dni && <p className={errorClass}>{errors.dni.message}</p>}
-        </div>
-        <div>
-          <label className={labelClass}>CUIL</label>
-          <input {...register('cuil')} className={inputClass} placeholder="20-35123456-7" />
-          {errors.cuil && <p className={errorClass}>{errors.cuil.message}</p>}
+          <label className={label}>Apellido *</label>
+          <input value={f.apellido} onChange={(e) => set('apellido', e.target.value)} onBlur={checkDupes}
+            className={input} placeholder="González" />
+          {err('apellido')}
         </div>
       </div>
 
-      {/* WhatsApp y Email */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className={labelClass}>WhatsApp</label>
-          <input {...register('telefonoWhatsapp')} className={inputClass}
-            placeholder="+54 9 11 1234-5678" />
-          {errors.telefonoWhatsapp && <p className={errorClass}>{errors.telefonoWhatsapp.message}</p>}
+          <label className={label}>DNI</label>
+          <input value={f.dni} onChange={(e) => set('dni', e.target.value.replace(/\D/g, ''))} onBlur={checkDupes}
+            className={input} placeholder="35123456" maxLength={8} inputMode="numeric" />
+          {err('dni')}
         </div>
         <div>
-          <label className={labelClass}>Email</label>
-          <input {...register('email')} type="email" className={inputClass}
-            placeholder="maria@gmail.com" />
-          {errors.email && <p className={errorClass}>{errors.email.message}</p>}
-        </div>
-      </div>
-
-      {/* Fecha de nacimiento y localidad */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Fecha de nacimiento</label>
-          <input {...register('fechaNacimiento')} type="date" className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Localidad</label>
-          <input {...register('localidad')} className={inputClass} placeholder="San Isidro" />
+          <label className={label}>WhatsApp</label>
+          <input value={f.telefonoWhatsapp} onChange={(e) => set('telefonoWhatsapp', e.target.value)} onBlur={checkDupes}
+            className={input} placeholder="249 412-3456" inputMode="tel" />
+          {errors.telefonoWhatsapp
+            ? err('telefonoWhatsapp')
+            : f.telefonoWhatsapp && telNorm
+              ? <p className="text-xs text-green-700 mt-1">Se guarda como {telNorm}</p>
+              : <p className="text-xs text-gray-400 mt-1">Característica + número. El 54 9 se agrega solo.</p>}
         </div>
       </div>
 
-      {/* Dirección y provincia */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Dirección</label>
-          <input {...register('direccion')} className={inputClass} placeholder="Av. Siempre Viva 742" />
-        </div>
-        <div>
-          <label className={labelClass}>Provincia</label>
-          <input {...register('provincia')} className={inputClass} placeholder="Buenos Aires" />
-        </div>
-      </div>
-
-      {/* Obra Social */}
-      <div>
-        <label className={labelClass}>Obra Social</label>
-        <select {...register('obraSocial')} className={inputClass}>
-          <option value="">Sin obra social / Particular</option>
-          {INSURANCE_OPTIONS.map(([val, label]) => (
-            <option key={val} value={val}>{label}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* Nro Afiliado (solo si tiene obra social) */}
-      {obraSocialValue && obraSocialValue !== 'PARTICULAR' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className={labelClass}>Nro de afiliado</label>
-            <input {...register('nroAfiliado')} className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>Plan</label>
-            <input {...register('planObraSocial')} className={inputClass} placeholder="310" />
+      {dupes.length > 0 && (
+        <div className="flex gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm">
+          <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="font-medium text-amber-800">¿Ya está cargado? Encontramos pacientes parecidos:</p>
+            <ul className="mt-1 space-y-0.5">
+              {dupes.map((d) => (
+                <li key={d.id} className="text-amber-800">
+                  <Link href={`/dashboard/pacientes/${d.id}`} className="underline" target="_blank">
+                    {d.apellido}, {d.nombre}
+                  </Link>
+                  {d.dni ? ` · DNI ${d.dni}` : ''}{d.telefonoWhatsapp ? ` · ${d.telefonoWhatsapp}` : ''}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
 
-      {/* Alergias */}
-      <div>
-        <label className={labelClass}>Alergias</label>
-        <div className="flex gap-2 mb-2">
-          <input
-            value={alergiaInput}
-            onChange={(e) => setAlergiaInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addAlergia())}
-            className={inputClass}
-            placeholder="Ej: Penicilina"
-          />
-          <button type="button" onClick={addAlergia}
-            className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm">
-            +
-          </button>
-        </div>
-        {alergias.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {alergias.map((a) => (
-              <span key={a} className="flex items-center gap-1 px-2 py-0.5 bg-amber-100 text-amber-800 text-xs rounded-full">
-                {a}
-                <button type="button" onClick={() => setAlergias(alergias.filter((x) => x !== a))}
-                  className="ml-0.5 hover:text-red-600">×</button>
-              </span>
-            ))}
+      {!compact && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={label}>CUIL</label>
+              <input value={f.cuil} onChange={(e) => set('cuil', e.target.value)} className={input} placeholder="20-35123456-7" />
+              {err('cuil')}
+            </div>
+            <div>
+              <label className={label}>Fecha de nacimiento</label>
+              <input type="date" value={f.fechaNacimiento} onChange={(e) => set('fechaNacimiento', e.target.value)} className={input} />
+            </div>
           </div>
-        )}
-      </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={label}>Email</label>
+              <input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} className={input} placeholder="maria@gmail.com" />
+              {err('email')}
+            </div>
+            <div>
+              <label className={label}>Dirección</label>
+              <input value={f.direccion} onChange={(e) => set('direccion', e.target.value)} className={input} />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={label}>Localidad</label>
+              <input value={f.localidad} onChange={(e) => set('localidad', e.target.value)} className={input} placeholder="Tandil" />
+            </div>
+            <div>
+              <label className={label}>Provincia</label>
+              <input value={f.provincia} onChange={(e) => set('provincia', e.target.value)} className={input} />
+            </div>
+          </div>
+        </>
+      )}
 
-      {/* Notas médicas */}
       <div>
-        <label className={labelClass}>Notas médicas</label>
-        <textarea {...register('notasMedicas')} rows={3}
-          className={`${inputClass} resize-none`}
-          placeholder="Observaciones clínicas relevantes..." />
+        <label className={label}>Obra social</label>
+        <select value={f.obraSocial} onChange={(e) => set('obraSocial', e.target.value)} className={input}>
+          <option value="">Particular / Sin obra social</option>
+          {opciones.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
       </div>
 
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-medium rounded-lg transition-colors"
-      >
-        {isLoading ? 'Guardando...' : defaultValues ? 'Actualizar paciente' : 'Crear paciente'}
-      </button>
+      {tieneOS && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={label}>Nro de afiliado</label>
+            <input value={f.nroAfiliado} onChange={(e) => set('nroAfiliado', e.target.value)} className={input} />
+          </div>
+          <div>
+            <label className={label}>Plan</label>
+            {planes.length > 0 ? (
+              <select value={f.planObraSocial} onChange={(e) => set('planObraSocial', e.target.value)} className={input}>
+                <option value="">—</option>
+                {planes.map((p) => <option key={p} value={p}>{p}</option>)}
+                {f.planObraSocial && !planes.includes(f.planObraSocial) && <option value={f.planObraSocial}>{f.planObraSocial}</option>}
+              </select>
+            ) : (
+              <input value={f.planObraSocial} onChange={(e) => set('planObraSocial', e.target.value)} className={input} placeholder="310" />
+            )}
+          </div>
+        </div>
+      )}
+
+      {!compact && (
+        <div>
+          <label className={label}>Alergias</label>
+          <div className="flex gap-2 mb-2">
+            <input value={alergiaInput} onChange={(e) => setAlergiaInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addAlergia())}
+              className={input} placeholder="Ej: Penicilina" />
+            <button type="button" onClick={addAlergia} className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm">Agregar</button>
+          </div>
+          {f.alergias.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {f.alergias.map((a) => (
+                <span key={a} className="flex items-center gap-1 px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 text-xs rounded-full">
+                  {a}
+                  <button type="button" onClick={() => set('alergias', f.alergias.filter((x) => x !== a))} aria-label={`Quitar ${a}`}>
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className={cn('flex gap-2 pt-1', onCancel ? 'justify-end' : '')}>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">
+            Cancelar
+          </button>
+        )}
+        <button type="submit" disabled={isLoading}
+          className={cn('py-2.5 px-5 bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors', !onCancel && 'w-full')}>
+          {isLoading ? 'Guardando…' : submitLabel ?? (defaultValues ? 'Guardar cambios' : 'Crear paciente')}
+        </button>
+      </div>
     </form>
   )
 }

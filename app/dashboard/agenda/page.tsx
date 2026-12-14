@@ -1,48 +1,254 @@
 'use client'
 
-import { useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { WeekView } from '@/components/agenda/WeekView'
-import { useUIStore } from '@/stores/ui.store'
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { addDays, addWeeks, eachDayOfInterval, endOfWeek, format, startOfWeek, subDays, subWeeks } from 'date-fns'
+import { es } from 'date-fns/locale'
+import { ChevronLeft, ChevronRight, Plus, Lock } from 'lucide-react'
+import { toast } from 'sonner'
 import api from '@/lib/api'
+import { useUIStore } from '@/stores/ui.store'
+import { cn, LEGEND_STATUSES, STATUS_COLORS, STATUS_LABELS, ymd } from '@/lib/utils'
+import { useDentists, dentistName, type DentistItem } from '@/hooks/useCatalog'
+import { AgendaGrid, dayTitle, type AgendaColumn, type SlotTarget, type Bloqueo } from '@/components/agenda/AgendaGrid'
+
+const ALL = 'ALL'
+const GRAN_KEY = 'odontoapp_agenda_granularidad'
+const DEFAULT_START = 8
+const DEFAULT_END = 20
+
+function timeToMinutes(t: any): number | null {
+  if (!t) return null
+  const s = String(t)
+  if (s.includes('T')) { const d = new Date(s); return d.getUTCHours() * 60 + d.getUTCMinutes() }
+  const [h, m] = s.split(':').map(Number)
+  return Number.isNaN(h) ? null : h * 60 + (m || 0)
+}
+
+function rangeFrom(dentists: DentistItem[]): { startHour: number; endHour: number } {
+  let minS = Infinity, maxE = -Infinity
+  for (const d of dentists) for (const s of d.schedules ?? []) {
+    const a = timeToMinutes(s.horaInicio), b = timeToMinutes(s.horaFin)
+    if (a != null) minS = Math.min(minS, a)
+    if (b != null) maxE = Math.max(maxE, b)
+  }
+  if (!isFinite(minS) || !isFinite(maxE)) return { startHour: DEFAULT_START, endHour: DEFAULT_END }
+  const startHour = Math.max(0, Math.floor(minS / 60))
+  const endHour = Math.min(24, Math.ceil(maxE / 60))
+  return { startHour, endHour: Math.max(endHour, startHour + 1) }
+}
 
 export default function AgendaPage() {
-  const { selectedDentistId, setSelectedDentistId } = useUIStore()
+  const qc = useQueryClient()
+  const { selectedDentistId, setSelectedDentistId, agendaView, setAgendaView, agendaDate: rawDate, setAgendaDate, openModal, user } = useUIStore()
+  const agendaDate = rawDate ?? new Date()
+  const { data: dentistsRaw } = useDentists()
+  const dentists = useMemo(() => (dentistsRaw ?? []).filter((d) => d.user?.active !== false), [dentistsRaw])
+  const [granularity, setGranularity] = useState<15 | 30>(30)
+  const esDentista = user?.role === 'DENTIST'
 
-  // Cargar dentistas y auto-seleccionar el primero
-  const { data: dentists } = useQuery({
-    queryKey: ['dentists'],
-    queryFn: async () => {
-      const res = await api.get('/dentists')
-      return res.data
-    },
-  })
-
+  // Preferencias: grilla guardada y vista de día por defecto en celulares
   useEffect(() => {
-    if (!selectedDentistId && dentists && dentists.length > 0) {
-      setSelectedDentistId(dentists[0].id)
-    }
+    try {
+      const g = localStorage.getItem(GRAN_KEY)
+      if (g === '15' || g === '30') setGranularity(Number(g) as 15 | 30)
+    } catch { /* */ }
+    if (typeof window !== 'undefined' && window.innerWidth < 768) setAgendaView('day')
+  }, [setAgendaView])
+
+  // Por defecto se ve un solo profesional (el primero o el último elegido)
+  useEffect(() => {
+    if (!dentists.length) return
+    const valido = selectedDentistId === ALL || dentists.some((d) => d.id === selectedDentistId)
+    if (!selectedDentistId || !valido) setSelectedDentistId(dentists[0].id)
   }, [dentists, selectedDentistId, setSelectedDentistId])
 
+  const todos = selectedDentistId === ALL
+  const view: 'day' | 'week' = todos ? 'day' : agendaView
+  const selected = dentists.find((d) => d.id === selectedDentistId)
+
+  // Vista "Todos": una columna por profesional para el día elegido
+  const dayStr = ymd(agendaDate)
+  const { data: agendaAll } = useQuery({
+    queryKey: ['agenda', 'all', dayStr],
+    queryFn: async () => (await api.get('/appointments/agenda-all', { params: { date: dayStr } })).data as any[],
+    enabled: todos,
+    staleTime: 30_000,
+  })
+
+  const { startHour, endHour } = useMemo(
+    () => rangeFrom(todos ? dentists : selected ? [selected] : []),
+    [todos, dentists, selected],
+  )
+
+  const columns: AgendaColumn[] = useMemo(() => {
+    if (todos) {
+      return dentists.map((d) => ({
+        key: `${d.id}-${dayStr}`,
+        date: agendaDate,
+        dentistId: d.id,
+        title: dentistName(d),
+        subtitle: d.especialidad ?? undefined,
+        color: d.colorAgenda,
+        agenda: agendaAll?.find((a) => a.dentistId === d.id) ?? { turnosExistentes: [], bloqueos: [] },
+      }))
+    }
+    if (!selectedDentistId) return []
+    if (view === 'day') {
+      return [{ key: dayStr, date: agendaDate, dentistId: selectedDentistId, ...dayTitle(agendaDate) }]
+    }
+    const ws = startOfWeek(agendaDate, { weekStartsOn: 1 })
+    return eachDayOfInterval({ start: ws, end: endOfWeek(agendaDate, { weekStartsOn: 1 }) }).map((d) => ({
+      key: d.toISOString(), date: d, dentistId: selectedDentistId, ...dayTitle(d),
+    }))
+  }, [todos, dentists, agendaAll, selectedDentistId, view, agendaDate, dayStr])
+
+  const refrescar = () => {
+    qc.invalidateQueries({ queryKey: ['agenda'] })
+    qc.invalidateQueries({ queryKey: ['appointments'] })
+    qc.invalidateQueries({ queryKey: ['slots'] })
+  }
+
+  const onSlotClick = (t: SlotTarget) => {
+    const dt = new Date(t.date)
+    dt.setHours(t.hour, t.minute, 0, 0)
+    openModal('new-appointment', { prefillDate: dt.toISOString(), prefillDentistId: t.dentistId })
+  }
+
+  async function reprogramar(apptId: string, t: SlotTarget, sobreturno = false): Promise<void> {
+    const dt = new Date(t.date)
+    dt.setHours(t.hour, t.minute, 0, 0)
+    try {
+      await api.post(`/appointments/${apptId}/reschedule`, { fechaHora: dt.toISOString(), dentistId: t.dentistId, sobreturno })
+      toast.success(`Turno reprogramado al ${format(dt, "EEEE d/MM 'a las' HH:mm", { locale: es })}`)
+      refrescar()
+    } catch (e: any) {
+      const status = e?.response?.status
+      const msg = e?.response?.data?.message
+      if (status === 409 && !sobreturno && !String(msg ?? '').includes('bloqueado')) {
+        if (window.confirm('Ese horario ya tiene un turno. ¿Querés dar sobreturno igual?')) return reprogramar(apptId, t, true)
+        return
+      }
+      toast.error(Array.isArray(msg) ? msg.join(' · ') : msg || 'No se pudo reprogramar')
+    }
+  }
+
+  const onDropAppointment = (apptId: string, t: SlotTarget) => {
+    const dt = new Date(t.date)
+    dt.setHours(t.hour, t.minute, 0, 0)
+    const quien = dentists.find((d) => d.id === t.dentistId)
+    const cambia = todos && quien ? ` con ${dentistName(quien)}` : ''
+    if (window.confirm(`¿Reprogramar el turno al ${format(dt, "EEEE d/MM 'a las' HH:mm", { locale: es })}${cambia}?`)) {
+      reprogramar(apptId, t)
+    }
+  }
+
+  const onBlockClick = async (b: Bloqueo) => {
+    if (!window.confirm(`¿Quitar el bloqueo${b.motivo ? ` "${b.motivo}"` : ''}?`)) return
+    try {
+      await api.delete(`/schedule-blocks/${b.id}`)
+      toast.success('Bloqueo quitado')
+      refrescar()
+    } catch {
+      toast.error('No se pudo quitar el bloqueo')
+    }
+  }
+
+  const mover = (dir: 1 | -1) => {
+    if (view === 'week') setAgendaDate(dir === 1 ? addWeeks(agendaDate, 1) : subWeeks(agendaDate, 1))
+    else setAgendaDate(dir === 1 ? addDays(agendaDate, 1) : subDays(agendaDate, 1))
+  }
+
+  const rango = view === 'week'
+    ? `${format(startOfWeek(agendaDate, { weekStartsOn: 1 }), "d 'de' MMM", { locale: es })} – ${format(endOfWeek(agendaDate, { weekStartsOn: 1 }), "d 'de' MMM yyyy", { locale: es })}`
+    : format(agendaDate, "EEEE d 'de' MMMM yyyy", { locale: es })
+
+  const seg = (activo: boolean) => cn('px-3 py-1.5 text-xs font-medium rounded-md transition-colors', activo ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800')
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold text-gray-900">Agenda</h1>
-        {dentists && dentists.length > 1 && (
-          <select
-            value={selectedDentistId ?? ''}
-            onChange={(e) => setSelectedDentistId(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-          >
-            {dentists.map((d: any) => (
-              <option key={d.id} value={d.id}>
-                {d.user?.nombre} {d.user?.apellido}
-              </option>
+        <div className="flex flex-wrap items-center gap-2">
+          {!esDentista && dentists.length > 0 && (
+            <select
+              value={selectedDentistId ?? ''}
+              onChange={(e) => setSelectedDentistId(e.target.value)}
+              className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              aria-label="Profesional"
+            >
+              {dentists.map((d) => <option key={d.id} value={d.id}>{dentistName(d)}</option>)}
+              {dentists.length > 1 && <option value={ALL}>Todos los profesionales</option>}
+            </select>
+          )}
+          <div className="flex bg-gray-100 rounded-lg p-0.5" role="group" aria-label="Vista">
+            <button onClick={() => setAgendaView('day')} className={seg(view === 'day')}>Día</button>
+            <button onClick={() => setAgendaView('week')} disabled={todos} className={cn(seg(view === 'week'), todos && 'opacity-40 cursor-not-allowed')}
+              title={todos ? 'Con todos los profesionales se ve un día a la vez' : undefined}>Semana</button>
+          </div>
+          <div className="flex bg-gray-100 rounded-lg p-0.5" role="group" aria-label="Grilla">
+            {[15, 30].map((g) => (
+              <button key={g} onClick={() => { setGranularity(g as 15 | 30); try { localStorage.setItem(GRAN_KEY, String(g)) } catch { /* */ } }}
+                className={seg(granularity === g)}>{g} min</button>
             ))}
-          </select>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-300 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-gray-200">
+          <div className="flex items-center gap-2">
+            <button onClick={() => mover(-1)} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Anterior"><ChevronLeft className="w-5 h-5 text-gray-700" /></button>
+            <h2 className="text-xs sm:text-sm font-semibold text-gray-900 capitalize">{rango}</h2>
+            <button onClick={() => mover(1)} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Siguiente"><ChevronRight className="w-5 h-5 text-gray-700" /></button>
+            <button onClick={() => setAgendaDate(new Date())} className="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-full">Hoy</button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => openModal('new-block', { dentistId: todos ? undefined : selectedDentistId, date: dayStr })}
+              className="flex items-center gap-1.5 px-3 py-2 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50"
+            >
+              <Lock className="w-4 h-4" /> <span className="hidden sm:inline">Bloquear horario</span>
+            </button>
+            <button
+              onClick={() => openModal('new-appointment', { prefillDentistId: todos ? undefined : selectedDentistId })}
+              className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700"
+            >
+              <Plus className="w-4 h-4" /> <span>Nuevo turno</span>
+            </button>
+          </div>
+        </div>
+
+        {columns.length === 0 ? (
+          <p className="p-8 text-center text-sm text-gray-400">Cargá un odontólogo para empezar a dar turnos.</p>
+        ) : (
+          <AgendaGrid
+            columns={columns}
+            startHour={startHour}
+            endHour={endHour}
+            granularity={granularity}
+            hideEmptyWeekends={view === 'week'}
+            onSlotClick={onSlotClick}
+            onAppointmentClick={(id) => openModal('appointment-detail', { appointmentId: id })}
+            onDropAppointment={onDropAppointment}
+            onBlockClick={onBlockClick}
+          />
         )}
       </div>
-      <WeekView />
+
+      {/* Referencia de colores */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-600">
+        {LEGEND_STATUSES.map((s) => (
+          <span key={s} className="flex items-center gap-1.5">
+            <span className={cn('w-3 h-3 rounded border', STATUS_COLORS[s])} /> {STATUS_LABELS[s]}
+          </span>
+        ))}
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-3 rounded border border-gray-300" style={{ background: 'repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6 3px,#e5e7eb 3px,#e5e7eb 6px)' }} /> Bloqueado
+        </span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-red-500" /> Hora actual</span>
+        <span className="text-gray-400">· Arrastrá un turno para reprogramarlo</span>
+      </div>
     </div>
   )
 }

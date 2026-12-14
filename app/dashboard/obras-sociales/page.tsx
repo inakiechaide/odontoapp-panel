@@ -9,6 +9,7 @@ import {
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { Liquidacion } from '@/components/insurance/Liquidacion'
 
 const COLORES = ['#2563EB', '#16A34A', '#7C3AED', '#EA580C', '#0D9488', '#DB2777', '#D97706', '#0891B2']
 const input = 'px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
@@ -38,7 +39,7 @@ interface Coverage {
 }
 
 // ══════════════════════ Página principal ══════════════════════
-export default function ObrasSocialesPage() {
+function ObrasSocialesGestion() {
   const qc = useQueryClient()
   const [expanded, setExpanded] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -410,6 +411,23 @@ function CoberturaPanel({ obraSocial }: { obraSocial: ObraSocial }) {
           })}
         </div>
       )}
+    </div>
+  )
+}
+
+export default function ObrasSocialesPage() {
+  const [vista, setVista] = useState<'gestion' | 'liquidacion'>('gestion')
+  return (
+    <div className="space-y-5">
+      <div className="flex gap-1 border-b border-gray-200 print:hidden">
+        {([['gestion', 'Obras sociales y cobertura'], ['liquidacion', 'Liquidación mensual']] as const).map(([v, l]) => (
+          <button key={v} onClick={() => setVista(v)}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${vista === v ? 'border-brand-600 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {vista === 'gestion' ? <ObrasSocialesGestion /> : <Liquidacion />}
     </div>
   )
 }
