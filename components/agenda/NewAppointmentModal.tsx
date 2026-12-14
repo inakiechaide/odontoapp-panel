@@ -166,6 +166,7 @@ export function NewAppointmentModal() {
         motivoConsulta: motivoConsulta || undefined,
         tipoTratamiento: tipoTratamiento.trim() || undefined,
         sobreturno: sobreturno || undefined,
+        confirmado: true,
       } as any)
       toast.success('Turno creado')
       if (enviarConfirmacion) await mandarConfirmacion(fechaHora)
