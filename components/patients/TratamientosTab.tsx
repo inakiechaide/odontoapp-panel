@@ -112,7 +112,7 @@ export function TratamientosTab({ patientId }: { patientId: string }) {
       <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden"
         onChange={(e) => e.target.files?.[0] && subirConsentimiento(e.target.files[0])} />
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-gray-800">Tratamientos clínicos</h3>
         <button onClick={() => setShowForm(!showForm)} className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white text-sm rounded-lg hover:bg-brand-700">
           <Pill className="w-3.5 h-3.5" /> Registrar tratamiento
@@ -163,7 +163,49 @@ export function TratamientosTab({ patientId }: { patientId: string }) {
         ) : lista.length === 0 ? (
           <div className="p-8 text-center text-gray-400"><Pill className="w-10 h-10 mx-auto mb-2 opacity-40" /><p>Sin tratamientos registrados</p></div>
         ) : (
-          <div className="overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
+          <>
+          <div className="md:hidden divide-y divide-gray-100">
+            {lista.map((t: any) => {
+              const cons = consentimientos.filter((c) => c.referenciaId === t.id)
+              return (
+                <div key={t.id} className={cn('px-4 py-3 space-y-2', t.anulado && 'opacity-50')}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className={cn('text-sm font-medium text-gray-800', t.anulado && 'line-through')}>{t.treatment?.nombre ?? '—'}</p>
+                      <p className="text-xs text-gray-400">
+                        {formatDate(t.createdAt)}{t.dientesAfectados?.length ? ` · Piezas ${t.dientesAfectados.join(', ')}` : ''}
+                        {t.presupuestoArs ? ` · ${money(t.presupuestoArs)}` : ''}
+                      </p>
+                    </div>
+                    {!t.anulado && (
+                      <button onClick={() => anular(t)} title="Anular" className="text-gray-300 hover:text-red-600 p-1"><Ban className="w-4 h-4" /></button>
+                    )}
+                  </div>
+                  {t.notasClinicas && <p className="text-xs text-gray-500">{t.notasClinicas}</p>}
+                  {t.anulado && <p className="text-xs text-red-600">Anulado: {t.anuladoMotivo}</p>}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <select value={t.status} disabled={t.anulado} onChange={(e) => updateMut.mutate({ id: t.id, status: e.target.value })}
+                      className="text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none">
+                      {STATUS_OPTS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+                    </select>
+                    {cons.map((c) => (
+                      <a key={c.id} href={c.url ?? '#'} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-brand-700">
+                        <FileSignature className="w-3.5 h-3.5" /> Consentimiento {formatDate(c.createdAt)}
+                      </a>
+                    ))}
+                    {!t.anulado && (
+                      <button onClick={() => pedirArchivo(t.id)} disabled={subiendo === t.id}
+                        className={cn('flex items-center gap-1 text-xs', cons.length ? 'text-gray-400' : 'text-amber-700')}>
+                        {subiendo === t.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Paperclip className="w-3.5 h-3.5" />}
+                        {cons.length ? 'Agregar otro' : 'Falta consentimiento firmado'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
             <thead><tr className="border-b border-gray-100 bg-gray-50 text-xs font-medium text-gray-500 uppercase">
               <th className="text-left px-5 py-3">Tratamiento</th><th className="text-left px-4 py-3">Piezas</th>
               <th className="text-left px-4 py-3">Estado</th><th className="text-right px-4 py-3">Presupuesto</th>
@@ -214,6 +256,7 @@ export function TratamientosTab({ patientId }: { patientId: string }) {
               })}
             </tbody>
           </table></div>
+          </>
         )}
       </div>
       {anulados > 0 && (

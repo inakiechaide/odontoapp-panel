@@ -10,6 +10,19 @@ import { Odontogram, prestacionLabel, type OdontogramMark } from '@/components/o
 import { BudgetEditor, type BudgetItemDraft } from '@/components/patients/CuentaTab'
 import { useTreatmentsCatalog } from '@/hooks/useCatalog'
 
+// Qué se presupuesta según lo marcado "a realizar" (azul) en el odontograma
+const PRESTACION_DE: Record<string, { nombre: string; claves: string[] }> = {
+  caries: { nombre: 'Restauración', claves: ['restaur', 'obtura', 'composite', 'resina'] },
+  surco_cariado: { nombre: 'Restauración', claves: ['restaur', 'obtura', 'composite', 'resina'] },
+  restauracion_filtrada: { nombre: 'Recambio de restauración', claves: ['recambio', 'restaur', 'obtura'] },
+  conducto: { nombre: 'Tratamiento de conducto', claves: ['conducto', 'endodon'] },
+  periapical: { nombre: 'Tratamiento de conducto', claves: ['conducto', 'endodon'] },
+  resto_radicular: { nombre: 'Extracción', claves: ['extrac', 'exodon'] },
+  extraccion: { nombre: 'Extracción', claves: ['extrac', 'exodon'] },
+  corona_filtrada: { nombre: 'Corona', claves: ['corona'] },
+  facetas: { nombre: 'Carillas / facetas', claves: ['carilla', 'faceta'] },
+}
+
 interface Snapshot { id: string; marks: OdontogramMark[]; esInicial: boolean; createdAt: string; createdByNombre: string | null }
 
 export function OdontogramaTab({ patientId, onDirtyChange }: { patientId: string; onDirtyChange?: (dirty: boolean) => void }) {
@@ -63,14 +76,16 @@ export function OdontogramaTab({ patientId, onDirtyChange }: { patientId: string
   const porHacer = useMemo(() => marks.filter((m) => m.grupo === 'por_hacer'), [marks])
   function generarPresupuesto() {
     if (!porHacer.length) return toast.error('No hay prestaciones marcadas como "a realizar" (azul)')
-    const grupos = new Map<string, Set<number>>()
+    const grupos = new Map<string, { claves: string[]; dientes: Set<number> }>()
     for (const m of porHacer) {
-      const k = prestacionLabel(m.tipo)
-      if (!grupos.has(k)) grupos.set(k, new Set())
-      grupos.get(k)!.add(m.diente)
+      const base = String(m.tipo ?? '').split(':')[0]
+      const def = PRESTACION_DE[base]
+      const k = def?.nombre ?? prestacionLabel(m.tipo)
+      if (!grupos.has(k)) grupos.set(k, { claves: def?.claves ?? [k.toLowerCase()], dientes: new Set() })
+      grupos.get(k)!.dientes.add(m.diente)
     }
-    const items: BudgetItemDraft[] = Array.from(grupos.entries()).map(([desc, dientes]) => {
-      const t = catalogo?.find((c) => c.nombre.toLowerCase().includes(desc.toLowerCase().split(' (')[0]))
+    const items: BudgetItemDraft[] = Array.from(grupos.entries()).map(([desc, { claves, dientes }]) => {
+      const t = catalogo?.find((c) => claves.some((k) => c.nombre.toLowerCase().includes(k)))
       return {
         treatmentId: t?.id ?? null,
         descripcion: t?.nombre ?? desc,

@@ -106,14 +106,14 @@ export default function PatientDetailPage() {
   return (
     <div className="space-y-5 max-w-5xl">
       {/* Encabezado */}
-      <div className="flex flex-wrap items-start gap-4">
-        <Link href="/dashboard/pacientes" className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 mt-1" aria-label="Volver">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-3 sm:gap-4">
+        <Link href="/dashboard/pacientes" className="p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 mt-0.5 sm:mt-1" aria-label="Volver">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <div className="w-14 h-14 rounded-full bg-brand-100 flex items-center justify-center text-xl font-bold text-brand-700 flex-shrink-0">
+        <div className="w-14 h-14 rounded-full bg-brand-100 hidden sm:flex items-center justify-center text-xl font-bold text-brand-700 flex-shrink-0">
           {p.nombre[0]}{p.apellido[0]}
         </div>
-        <div className="flex-1 min-w-[220px]">
+        <div className="flex-1 min-w-0 sm:min-w-[220px]">
           <h1 className="text-xl font-bold text-gray-900">
             {p.nombre} {p.apellido}
             {anios != null && <span className="ml-2 text-base font-normal text-gray-500">{anios} años</span>}
@@ -129,13 +129,13 @@ export default function PatientDetailPage() {
             )}
             {p.dni && <span className="text-gray-500">DNI {p.dni}</span>}
           </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-gray-500">
+          <div className="flex flex-wrap gap-x-3 sm:gap-x-4 gap-y-0.5 mt-2 text-xs text-gray-500">
             <span>Última visita: <b className="text-gray-700">{resumen.ultimaVisita ? formatDate(resumen.ultimaVisita) : 'sin visitas'}</b></span>
             <span>Próximo turno: <b className="text-gray-700">{resumen.proximoTurno ? formatDateTime(resumen.proximoTurno) : 'no tiene'}</b></span>
             <span>Saldo: <b className={cn(resumen.saldo > 0 ? 'text-red-700' : 'text-gray-700')}>{resumen.saldo > 0 ? `debe ${money(resumen.saldo)}` : resumen.saldo < 0 ? `a favor ${money(-resumen.saldo)}` : money(0)}</b></span>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <button onClick={darTurno} className="flex items-center gap-1.5 px-3 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700">
             <CalendarPlus className="w-4 h-4" /> Dar turno
           </button>
@@ -152,7 +152,7 @@ export default function PatientDetailPage() {
       {/* Pestañas */}
       <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
         {TABS.map((t) => (
-          <button key={t.id} onClick={() => cambiarTab(t.id)}
+          <button key={t.id} onClick={(e) => { cambiarTab(t.id); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }}
             className={cn('px-3 sm:px-4 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors',
               tab === t.id ? 'border-brand-600 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700')}>
             {t.label}
@@ -215,7 +215,24 @@ export default function PatientDetailPage() {
           {appts.length === 0 ? (
             <div className="p-8 text-center text-gray-400">Sin turnos registrados</div>
           ) : (
-            <div className="overflow-x-auto"><table className="w-full text-sm min-w-[760px]">
+            <>
+            <div className="md:hidden divide-y divide-gray-100">
+              {appts.map((a: any) => (
+                <button key={a.id} onClick={() => openModal('appointment-detail', { appointmentId: a.id })} className="w-full text-left px-4 py-3 hover:bg-gray-50">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-gray-800">{formatDateTime(a.fechaHora)}</p>
+                    <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium border flex-shrink-0', (STATUS_COLORS as any)[a.status] ?? 'bg-gray-100 text-gray-600')}>
+                      {(STATUS_LABELS as any)[a.status] ?? a.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {a.tipoTratamiento || 'Consulta'}{a.dentist?.user ? ` · ${a.dentist.user.nombre} ${a.dentist.user.apellido}` : ''}
+                  </p>
+                  {(a.canceladoMotivo || a.motivoConsulta) && <p className="text-xs text-gray-400 mt-0.5 line-clamp-2">{a.canceladoMotivo || a.motivoConsulta}</p>}
+                </button>
+              ))}
+            </div>
+            <div className="hidden md:block overflow-x-auto"><table className="w-full text-sm min-w-[760px]">
               <thead><tr className="border-b border-gray-100 bg-gray-50 text-xs font-medium text-gray-500 uppercase">
                 <th className="text-left px-5 py-3">Fecha y hora</th><th className="text-left px-4 py-3">Profesional</th>
                 <th className="text-left px-4 py-3">Tratamiento</th><th className="text-left px-4 py-3">Estado</th>
@@ -237,6 +254,7 @@ export default function PatientDetailPage() {
                 ))}
               </tbody>
             </table></div>
+            </>
           )}
         </div>
       )}

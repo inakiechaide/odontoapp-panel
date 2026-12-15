@@ -378,7 +378,26 @@ export function CuentaTab({ patientId }: { patientId: string }) {
         {!cuenta?.movimientos?.length ? (
           <p className="bg-white rounded-xl border border-gray-200 p-6 text-center text-sm text-gray-400">Sin movimientos</p>
         ) : (
-          <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+          <>
+          <div className="md:hidden bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+            {cuenta.movimientos.map((m) => (
+              <div key={m.id} className={cn('flex items-start gap-3 px-4 py-3', m.anulado && 'opacity-50')}>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-800">
+                    {TIPOS_MOVIMIENTO[m.tipo] ?? m.tipo}{m.medio ? ` · ${MEDIOS_PAGO[m.medio] ?? m.medio}` : ''}
+                    {m.anulado && <span className="ml-1 text-xs text-red-600">(anulado)</span>}
+                  </p>
+                  <p className="text-xs text-gray-500 truncate">{m.concepto || '—'} · {formatDateTime(m.fecha)}</p>
+                  {m.anulado && m.anuladoMotivo && <p className="text-xs text-red-500">{m.anuladoMotivo}</p>}
+                </div>
+                <p className={cn('text-sm font-semibold whitespace-nowrap', m.tipo === 'CARGO' ? 'text-gray-900' : 'text-green-700', m.anulado && 'line-through')}>
+                  {m.tipo === 'CARGO' ? '' : '−'}{money(m.monto)}
+                </p>
+                {!m.anulado && <button onClick={() => anularMov(m)} title="Anular" className="text-gray-300 hover:text-red-600 mt-0.5"><Ban className="w-4 h-4" /></button>}
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block bg-white rounded-xl border border-gray-200 overflow-x-auto">
             <table className="w-full text-sm min-w-[620px]">
               <thead><tr className="border-b border-gray-100 bg-gray-50 text-xs text-gray-500 uppercase">
                 <th className="text-left px-4 py-2.5">Fecha</th><th className="text-left px-3 py-2.5">Tipo</th>
@@ -402,6 +421,7 @@ export function CuentaTab({ patientId }: { patientId: string }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
