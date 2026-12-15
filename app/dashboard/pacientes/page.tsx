@@ -129,28 +129,32 @@ export default function PacientesPage() {
               <div className="p-8 text-center text-gray-400">{search || obraSocial ? 'Sin resultados' : 'No hay pacientes registrados'}</div>
             ) : (
               <>
-                <div className="overflow-x-auto"><table className="w-full text-sm">
+                <div className="overflow-x-auto"><table className="w-full text-sm table-fixed">
                   <thead>
                     <tr className="border-b border-gray-100 bg-gray-50 text-xs font-medium text-gray-500 uppercase">
-                      <th className="text-left px-5 py-3">Paciente</th>
-                      <th className="text-left px-4 py-3 hidden lg:table-cell">Cobertura</th>
-                      <th className="text-left px-4 py-3 hidden md:table-cell">Última visita</th>
-                      <th className="text-left px-4 py-3 hidden md:table-cell">Próximo turno</th>
-                      <th className="text-right px-4 py-3">Saldo</th>
-                      <th className="w-10" />
+                      <th className="text-left px-3 sm:px-5 py-3">Paciente</th>
+                      <th className="text-left px-4 py-3 hidden lg:table-cell w-36">Cobertura</th>
+                      <th className="text-left px-4 py-3 hidden md:table-cell w-32">Última visita</th>
+                      <th className="text-left px-4 py-3 hidden md:table-cell w-32">Próximo turno</th>
+                      <th className="text-right px-3 sm:px-4 py-3 w-24 sm:w-28">Saldo</th>
+                      <th className="w-8 sm:w-10" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
                     {patients.map((p) => (
                       <tr key={p.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => router.push(`/dashboard/pacientes/${p.id}`)}>
-                        <td className="px-5 py-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
+                        <td className="px-3 sm:px-5 py-3">
+                          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-brand-100 hidden sm:flex items-center justify-center flex-shrink-0">
                               <span className="text-xs font-bold text-brand-700">{p.nombre[0]}{p.apellido[0]}</span>
                             </div>
                             <div className="min-w-0">
                               <p className="font-medium text-gray-900 truncate">{p.apellido}, {p.nombre}</p>
-                              <p className="text-xs text-gray-400 truncate">{[p.dni ? `DNI ${p.dni}` : null, p.telefonoWhatsapp].filter(Boolean).join(' · ') || '—'}</p>
+                              <p className="text-xs text-gray-400 truncate">
+                                {p.dni ? `DNI ${p.dni}` : p.telefonoWhatsapp || '—'}
+                                <span className="hidden sm:inline">{p.dni && p.telefonoWhatsapp ? ` · ${p.telefonoWhatsapp}` : ''}</span>
+                              </p>
+                              {p.proximoTurno && <p className="md:hidden text-xs text-brand-700 truncate">Turno {formatDate(p.proximoTurno, 'dd/MM HH:mm')}</p>}
                             </div>
                           </div>
                         </td>
@@ -159,10 +163,10 @@ export default function PacientesPage() {
                         </td>
                         <td className="px-4 py-3 hidden md:table-cell text-gray-600">{p.ultimaVisita ? formatDate(p.ultimaVisita) : <span className="text-gray-400">—</span>}</td>
                         <td className="px-4 py-3 hidden md:table-cell text-gray-600">{p.proximoTurno ? formatDate(p.proximoTurno, "dd/MM HH:mm") : <span className="text-gray-400">—</span>}</td>
-                        <td className={cn('px-4 py-3 text-right whitespace-nowrap', p.saldo > 0 ? 'text-red-700 font-medium' : p.saldo < 0 ? 'text-green-700' : 'text-gray-400')}>
+                        <td className={cn('px-3 sm:px-4 py-3 text-right whitespace-nowrap text-xs sm:text-sm', p.saldo > 0 ? 'text-red-700 font-medium' : p.saldo < 0 ? 'text-green-700' : 'text-gray-400')}>
                           {p.saldo ? (p.saldo > 0 ? money(p.saldo) : `+${money(-p.saldo)}`) : '—'}
                         </td>
-                        <td className="px-4 py-3"><ChevronRight className="w-4 h-4 text-gray-400" /></td>
+                        <td className="px-1 sm:px-4 py-3"><ChevronRight className="w-4 h-4 text-gray-400" /></td>
                       </tr>
                     ))}
                   </tbody>

@@ -121,7 +121,7 @@ function ObrasSocialesGestion() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
             <Shield className="w-5 h-5 text-brand-600" /> Obras Sociales
@@ -131,7 +131,7 @@ function ObrasSocialesGestion() {
           </p>
         </div>
         <button onClick={abrirNuevo}
-          className="flex items-center gap-2 px-4 py-2.5 bg-brand-600 text-white rounded-xl text-sm font-medium hover:bg-brand-700">
+          className="flex items-center gap-2 px-4 py-2.5 bg-brand-600 text-white rounded-xl text-sm font-medium hover:bg-brand-700 whitespace-nowrap">
           <Plus className="w-4 h-4" /> Nueva obra social
         </button>
       </div>

@@ -45,16 +45,21 @@ export default function AgendaPage() {
   const { data: dentistsRaw } = useDentists()
   const dentists = useMemo(() => (dentistsRaw ?? []).filter((d) => d.user?.active !== false), [dentistsRaw])
   const [granularity, setGranularity] = useState<15 | 30>(30)
+  const [isMobile, setIsMobile] = useState(false)
   const esDentista = user?.role === 'DENTIST'
 
-  // Preferencias: grilla guardada y vista de día por defecto en celulares
+  // Preferencia de grilla guardada + detección de celular
   useEffect(() => {
     try {
       const g = localStorage.getItem(GRAN_KEY)
       if (g === '15' || g === '30') setGranularity(Number(g) as 15 | 30)
     } catch { /* */ }
-    if (typeof window !== 'undefined' && window.innerWidth < 768) setAgendaView('day')
-  }, [setAgendaView])
+    const mq = window.matchMedia('(max-width: 767px)')
+    const upd = () => setIsMobile(mq.matches)
+    upd()
+    mq.addEventListener('change', upd)
+    return () => mq.removeEventListener('change', upd)
+  }, [])
 
   // Por defecto se ve un solo profesional (el primero o el último elegido)
   useEffect(() => {
@@ -159,62 +164,72 @@ export default function AgendaPage() {
     else setAgendaDate(dir === 1 ? addDays(agendaDate, 1) : subDays(agendaDate, 1))
   }
 
+  const ws = startOfWeek(agendaDate, { weekStartsOn: 1 })
+  const we = endOfWeek(agendaDate, { weekStartsOn: 1 })
   const rango = view === 'week'
-    ? `${format(startOfWeek(agendaDate, { weekStartsOn: 1 }), "d 'de' MMM", { locale: es })} – ${format(endOfWeek(agendaDate, { weekStartsOn: 1 }), "d 'de' MMM yyyy", { locale: es })}`
-    : format(agendaDate, "EEEE d 'de' MMMM yyyy", { locale: es })
+    ? isMobile
+      ? `${format(ws, 'd', { locale: es })}–${format(we, "d MMM", { locale: es })}`
+      : `${format(ws, "d 'de' MMM", { locale: es })} – ${format(we, "d 'de' MMM yyyy", { locale: es })}`
+    : isMobile
+      ? format(agendaDate, "EEE d MMM", { locale: es })
+      : format(agendaDate, "EEEE d 'de' MMMM yyyy", { locale: es })
+  const compact = isMobile && columns.length > 1
 
   const seg = (activo: boolean) => cn('px-3 py-1.5 text-xs font-medium rounded-md transition-colors', activo ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800')
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-gray-900">Agenda</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {!esDentista && dentists.length > 0 && (
-            <select
-              value={selectedDentistId ?? ''}
-              onChange={(e) => setSelectedDentistId(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-              aria-label="Profesional"
-            >
-              {dentists.map((d) => <option key={d.id} value={d.id}>{dentistName(d)}</option>)}
-              {dentists.length > 1 && <option value={ALL}>Todos los profesionales</option>}
-            </select>
-          )}
-          <div className="flex bg-gray-100 rounded-lg p-0.5" role="group" aria-label="Vista">
-            <button onClick={() => setAgendaView('day')} className={seg(view === 'day')}>Día</button>
-            <button onClick={() => setAgendaView('week')} disabled={todos} className={cn(seg(view === 'week'), todos && 'opacity-40 cursor-not-allowed')}
-              title={todos ? 'Con todos los profesionales se ve un día a la vez' : undefined}>Semana</button>
-          </div>
-          <div className="flex bg-gray-100 rounded-lg p-0.5" role="group" aria-label="Grilla">
-            {[15, 30].map((g) => (
-              <button key={g} onClick={() => { setGranularity(g as 15 | 30); try { localStorage.setItem(GRAN_KEY, String(g)) } catch { /* */ } }}
-                className={seg(granularity === g)}>{g} min</button>
-            ))}
-          </div>
+    <div
+      className="space-y-3"
+      style={{ ['--agenda-h' as any]: isMobile ? 'calc(100dvh - 228px)' : 'calc(100dvh - 262px)' }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-bold text-gray-900 mr-auto">Agenda</h1>
+        {!esDentista && dentists.length > 0 && (
+          <select
+            value={selectedDentistId ?? ''}
+            onChange={(e) => setSelectedDentistId(e.target.value)}
+            className="order-3 sm:order-none w-full sm:w-auto min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+            aria-label="Profesional"
+          >
+            {dentists.map((d) => <option key={d.id} value={d.id}>{dentistName(d)}</option>)}
+            {dentists.length > 1 && <option value={ALL}>Todos los profesionales</option>}
+          </select>
+        )}
+        <div className="flex bg-gray-100 rounded-lg p-0.5" role="group" aria-label="Vista">
+          <button onClick={() => setAgendaView('day')} className={seg(view === 'day')}>Día</button>
+          <button onClick={() => setAgendaView('week')} disabled={todos} className={cn(seg(view === 'week'), todos && 'opacity-40 cursor-not-allowed')}
+            title={todos ? 'Con todos los profesionales se ve un día a la vez' : undefined}>Semana</button>
+        </div>
+        <div className="hidden sm:flex bg-gray-100 rounded-lg p-0.5" role="group" aria-label="Grilla">
+          {[15, 30].map((g) => (
+            <button key={g} onClick={() => { setGranularity(g as 15 | 30); try { localStorage.setItem(GRAN_KEY, String(g)) } catch { /* */ } }}
+              className={seg(granularity === g)}>{g} min</button>
+          ))}
         </div>
       </div>
 
       <div className="bg-white rounded-xl border border-gray-300 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-gray-200">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 px-2 sm:px-3 py-2 border-b border-gray-200">
+          <div className="flex items-center gap-0.5 sm:gap-2 min-w-0">
             <button onClick={() => mover(-1)} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Anterior"><ChevronLeft className="w-5 h-5 text-gray-700" /></button>
-            <h2 className="text-xs sm:text-sm font-semibold text-gray-900 capitalize">{rango}</h2>
+            <h2 className="text-xs sm:text-sm font-semibold text-gray-900 capitalize whitespace-nowrap">{rango}</h2>
             <button onClick={() => mover(1)} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Siguiente"><ChevronRight className="w-5 h-5 text-gray-700" /></button>
-            <button onClick={() => setAgendaDate(new Date())} className="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-full">Hoy</button>
+            <button onClick={() => setAgendaDate(new Date())} className="px-2.5 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-full">Hoy</button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <button
               onClick={() => openModal('new-block', { dentistId: todos ? undefined : selectedDentistId, date: dayStr })}
-              className="flex items-center gap-1.5 px-3 py-2 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50"
+              className="flex items-center gap-1.5 p-2 sm:px-3 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50"
+              aria-label="Bloquear horario" title="Bloquear horario"
             >
-              <Lock className="w-4 h-4" /> <span className="hidden sm:inline">Bloquear horario</span>
+              <Lock className="w-4 h-4" /> <span className="hidden lg:inline">Bloquear horario</span>
             </button>
             <button
               onClick={() => openModal('new-appointment', { prefillDentistId: todos ? undefined : selectedDentistId })}
-              className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700"
+              className="flex items-center gap-1.5 p-2 sm:px-4 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700"
+              aria-label="Nuevo turno"
             >
-              <Plus className="w-4 h-4" /> <span>Nuevo turno</span>
+              <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Nuevo turno</span>
             </button>
           </div>
         </div>
@@ -226,28 +241,29 @@ export default function AgendaPage() {
             columns={columns}
             startHour={startHour}
             endHour={endHour}
-            granularity={granularity}
+            granularity={isMobile ? 30 : granularity}
             hideEmptyWeekends={view === 'week'}
+            compact={compact}
             onSlotClick={onSlotClick}
             onAppointmentClick={(id) => openModal('appointment-detail', { appointmentId: id })}
             onDropAppointment={onDropAppointment}
             onBlockClick={onBlockClick}
           />
         )}
-      </div>
 
-      {/* Referencia de colores */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-600">
-        {LEGEND_STATUSES.map((s) => (
-          <span key={s} className="flex items-center gap-1.5">
-            <span className={cn('w-3 h-3 rounded border', STATUS_COLORS[s])} /> {STATUS_LABELS[s]}
+        {/* Referencia de colores */}
+        <div className="flex items-center gap-x-3 gap-y-1 px-3 py-2 border-t border-gray-200 text-[11px] sm:text-xs text-gray-600 overflow-x-auto whitespace-nowrap">
+          {LEGEND_STATUSES.map((s) => (
+            <span key={s} className="flex items-center gap-1">
+              <span className={cn('w-2.5 h-2.5 rounded-sm border', STATUS_COLORS[s])} /> {STATUS_LABELS[s]}
+            </span>
+          ))}
+          <span className="flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-sm border border-gray-300" style={{ background: 'repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6 2px,#d1d5db 2px,#d1d5db 4px)' }} /> Bloqueado
           </span>
-        ))}
-        <span className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded border border-gray-300" style={{ background: 'repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6 3px,#e5e7eb 3px,#e5e7eb 6px)' }} /> Bloqueado
-        </span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-red-500" /> Hora actual</span>
-        <span className="text-gray-400">· Arrastrá un turno para reprogramarlo</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-red-500" /> Ahora</span>
+          {!isMobile && <span className="text-gray-400">· Arrastrá un turno para reprogramarlo</span>}
+        </div>
       </div>
     </div>
   )

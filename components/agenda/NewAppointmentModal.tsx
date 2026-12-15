@@ -12,7 +12,7 @@ import { useCreateAppointment, useSlots, useAgenda } from '@/hooks/useAppointmen
 import { useCreatePatient } from '@/hooks/useData'
 import { useDentists, dentistName, useTreatmentsCatalog, useObrasSociales, useClinic } from '@/hooks/useCatalog'
 import { PatientForm } from '@/components/patients/PatientForm'
-import { cn, FREE_STATUSES } from '@/lib/utils'
+import { cn, FREE_STATUSES, ymd } from '@/lib/utils'
 
 interface Patient {
   id: string
@@ -58,7 +58,7 @@ export function NewAppointmentModal() {
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(prefillPatient)
   const [newPatientDefaults, setNewPatientDefaults] = useState<any>({})
   const [dentistId, setDentistId] = useState('')
-  const [fecha, setFecha] = useState(prefill.fecha)
+  const [fecha, setFecha] = useState(prefill.fecha || ymd(new Date()))
   const [hora, setHora] = useState(prefill.hora)
   const [duracionMin, setDuracionMin] = useState(30)
   const [tipoTratamiento, setTipoTratamiento] = useState('')

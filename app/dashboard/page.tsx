@@ -22,14 +22,14 @@ function Kpi({ title, value, sub, icon: Icon, color, onClick, href }: {
   title: string; value: string | number; sub?: string; icon: React.ElementType; color: string; onClick?: () => void; href?: string
 }) {
   const body = (
-    <div className={cn('bg-white rounded-xl border border-gray-200 p-4 h-full transition-shadow', (onClick || href) && 'hover:shadow-sm hover:border-gray-300 cursor-pointer')}>
+    <div className={cn('bg-white rounded-xl border border-gray-200 p-3 sm:p-4 h-full transition-shadow', (onClick || href) && 'hover:shadow-sm hover:border-gray-300 cursor-pointer')}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs text-gray-500">{title}</p>
-          <p className="text-xl font-bold text-gray-900 mt-0.5 truncate">{value}</p>
+          <p className="text-lg sm:text-xl font-bold text-gray-900 mt-0.5 whitespace-nowrap tracking-tight">{value}</p>
           {sub && <p className="text-xs text-gray-400 mt-0.5 truncate">{sub}</p>}
         </div>
-        <div className={cn('p-2 rounded-lg flex-shrink-0', color)}><Icon className="w-4 h-4" /></div>
+        <div className={cn('p-2 rounded-lg flex-shrink-0 hidden sm:block', color)}><Icon className="w-4 h-4" /></div>
       </div>
     </div>
   )
