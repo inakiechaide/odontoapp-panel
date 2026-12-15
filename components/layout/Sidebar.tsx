@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Calendar, Users, MessageSquare,
   Package, Shield, Settings, LogOut, Stethoscope,
-  ChevronLeft, ChevronRight, Bell, X, UserCog, Wallet
+  ChevronLeft, ChevronRight, Bell, X, UserCog, Wallet, ClipboardList
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/ui.store'
@@ -20,6 +20,7 @@ const navItems = [
   { href: '/dashboard/recordatorios', icon: Bell, label: 'Recordatorios' },
   { href: '/dashboard/inventario', icon: Package, label: 'Inventario' },
   { href: '/dashboard/obras-sociales', icon: Shield, label: 'Obras Sociales' },
+  { href: '/dashboard/prestaciones', icon: ClipboardList, label: 'Prestaciones' },
   { href: '/dashboard/odontologos', icon: Stethoscope, label: 'Odontólogos' },
   { href: '/dashboard/equipo', icon: UserCog, label: 'Equipo', adminOnly: true },
   { href: '/dashboard/configuracion', icon: Settings, label: 'Configuración' },

@@ -84,7 +84,9 @@ export function BudgetEditor({
     setItem(idx, {
       descripcion: desc,
       treatmentId: t?.id ?? null,
-      ...(t && t.precioArs != null && !items[idx].precioUnitario ? { precioUnitario: String(Number(t.precioArs)) } : {}),
+      // Toma el precio del catálogo si estaba vacío o venía de otra prestación del catálogo; después se puede cambiar
+      ...(t && t.precioArs != null && (!items[idx].precioUnitario || (items[idx].treatmentId && items[idx].treatmentId !== t.id))
+        ? { precioUnitario: String(Number(t.precioArs)) } : {}),
     })
   }
 
@@ -148,9 +150,12 @@ export function BudgetEditor({
               </div>
             </div>
           ))}
-          <button onClick={() => setItems((p) => [...p, emptyItem()])} className="flex items-center gap-1.5 text-sm text-brand-600 hover:text-brand-700">
-            <Plus className="w-4 h-4" /> Agregar ítem
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button onClick={() => setItems((p) => [...p, emptyItem()])} className="flex items-center gap-1.5 text-sm text-brand-600 hover:text-brand-700">
+              <Plus className="w-4 h-4" /> Agregar ítem
+            </button>
+            <p className="text-xs text-gray-400">El precio se completa con el del catálogo y lo podés cambiar para este paciente.</p>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-gray-100 pt-4">
             <div>
