@@ -239,8 +239,19 @@ function Resumen({ patient: p, appts, irA, darTurno, anam, fotosIniciales }: {
   if (!p.telefonoWhatsapp) avisos.push({ texto: 'Falta el WhatsApp (no le llegan recordatorios)', accion: () => irA('admin'), nivel: 'medio' })
   if (!p.contactoEmergenciaTel) avisos.push({ texto: 'Falta un contacto de emergencia', accion: () => irA('admin'), nivel: 'medio' })
 
+  const medic: string[] = Array.isArray(p.medicacionActual) ? p.medicacionActual.filter(Boolean) : []
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {(p.notasMedicas || medic.length > 0) && (
+        <div className="bg-amber-50/60 rounded-xl border border-amber-200 p-4 lg:col-span-2">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <h3 className="font-semibold text-gray-900 text-sm">Notas del paciente</h3>
+            <button onClick={() => irA('admin')} className="text-xs text-brand-700 hover:underline">Editar</button>
+          </div>
+          {p.notasMedicas && <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{p.notasMedicas}</p>}
+          {medic.length > 0 && <p className="text-sm text-gray-700 mt-2"><b>Medicación:</b> {medic.join(', ')}</p>}
+        </div>
+      )}
       <div className="bg-white rounded-xl border border-gray-200 p-4 lg:col-span-2">
         <h3 className="font-semibold text-gray-900 text-sm mb-2">Pendientes</h3>
         {avisos.length === 0 ? (
@@ -388,7 +399,7 @@ function Administracion({ patient: p, appts }: { patient: any; appts: any[] }) {
               </div>
               {p.notasMedicas && (
                 <div className="bg-white rounded-xl border border-gray-200 p-4">
-                  <p className="font-semibold text-gray-700 text-sm mb-1">Notas (registro anterior)</p>
+                  <p className="font-semibold text-gray-700 text-sm mb-1">Notas / descripción del paciente</p>
                   <p className="text-sm text-gray-600 whitespace-pre-wrap">{p.notasMedicas}</p>
                 </div>
               )}

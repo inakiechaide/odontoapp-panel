@@ -25,6 +25,7 @@ export interface PatientFormValues {
   nroAfiliado: string
   planObraSocial: string
   alergias: string[]
+  notasMedicas: string
   motivoPrimeraConsulta: string
   comoNosConocio: string
   contactoEmergenciaNombre: string
@@ -69,6 +70,7 @@ function initial(d?: Partial<Patient> | Partial<PatientFormValues>): PatientForm
     nroAfiliado: v.nroAfiliado ?? '',
     planObraSocial: v.planObraSocial ?? '',
     alergias: Array.isArray(v.alergias) ? v.alergias : [],
+    notasMedicas: v.notasMedicas ?? '',
     motivoPrimeraConsulta: v.motivoPrimeraConsulta ?? '',
     comoNosConocio: v.comoNosConocio ?? '',
     contactoEmergenciaNombre: v.contactoEmergenciaNombre ?? '',
@@ -145,6 +147,7 @@ export function PatientForm({
       nroAfiliado: tieneOS ? f.nroAfiliado.trim() || undefined : undefined,
       planObraSocial: tieneOS ? f.planObraSocial.trim() || undefined : undefined,
       alergias: f.alergias,
+      ...(compact && !f.notasMedicas.trim() ? {} : { notasMedicas: f.notasMedicas.trim() || null }),
       ...(compact && !f.motivoPrimeraConsulta.trim() ? {} : { motivoPrimeraConsulta: f.motivoPrimeraConsulta.trim() || null }),
       ...(compact && !f.comoNosConocio.trim() ? {} : { comoNosConocio: f.comoNosConocio.trim() || null }),
       ...(compact && !f.contactoEmergenciaNombre.trim() ? {} : { contactoEmergenciaNombre: f.contactoEmergenciaNombre.trim() || null }),
@@ -283,6 +286,14 @@ export function PatientForm({
               <input value={f.planObraSocial} onChange={(e) => set('planObraSocial', e.target.value)} className={input} placeholder="310" />
             )}
           </div>
+        </div>
+      )}
+
+      {!compact && (
+        <div>
+          <label className={label}>Notas / descripción del paciente</label>
+          <textarea value={f.notasMedicas} onChange={(e) => set('notasMedicas', e.target.value)} rows={5}
+            className={cn(input, 'resize-y leading-relaxed')} placeholder="Antecedentes, situación, observaciones generales…" />
         </div>
       )}
 

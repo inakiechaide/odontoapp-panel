@@ -258,6 +258,12 @@ export default function AtencionPage() {
         </div>
       )}
       <AlertBanner alertas={alertas} />
+      {p.notasMedicas && (
+        <details className="bg-amber-50/60 rounded-xl border border-amber-200 p-3" open>
+          <summary className="cursor-pointer text-sm font-semibold text-gray-900">Notas del paciente</summary>
+          <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed mt-1.5">{p.notasMedicas}</p>
+        </details>
+      )}
       {(!v || (v.origen === 'PACIENTE' && v.revisada === false) || anamnesisVencida(v)) && (
         <Link href={`/dashboard/pacientes/${patientId}?tab=anamnesis`} className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />

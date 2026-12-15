@@ -150,8 +150,8 @@ export function PlanTratamiento({ patient, modo = 'ficha', hoy, onToggleHoy, pue
                   : <button onClick={() => setConsent(i)} className="flex items-center gap-1 text-red-700 font-medium hover:underline"><PenLine className="w-3.5 h-3.5" /> Falta consentimiento</button>
             )}
             {i.origen === 'ODONTOGRAMA' && <span className="text-blue-600">del odontograma</span>}
-            {i.notasClinicas && <span className="text-gray-500 truncate max-w-[240px]">{i.notasClinicas}</span>}
           </div>
+          {i.notasClinicas && <p className="text-xs text-gray-600 mt-1 whitespace-pre-wrap">{i.notasClinicas}</p>}
         </div>
         {puedeEditar && modo === 'ficha' && (
           <div className="flex items-center gap-1 flex-shrink-0">
@@ -241,6 +241,7 @@ export function PlanTratamiento({ patient, modo = 'ficha', hoy, onToggleHoy, pue
                       <Check className="w-4 h-4 text-green-600 flex-shrink-0" />
                       <span className="text-gray-800">{i.nombre}</span>
                       {piezasDe(i) && <span className="text-xs text-gray-500">{piezasDe(i)}</span>}
+                      {i.notasClinicas && <span className="text-xs text-gray-500 whitespace-pre-wrap">— {i.notasClinicas}</span>}
                       <span className="ml-auto text-xs text-gray-400">{i.completadoAt ? formatDate(i.completadoAt) : formatDate(i.updatedAt)}</span>
                     </li>
                   ))}
