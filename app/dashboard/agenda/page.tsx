@@ -252,9 +252,9 @@ export default function AgendaPage() {
         )}
 
         {/* Referencia de colores */}
-        <div className="flex items-center gap-x-3 gap-y-1 px-3 py-2 border-t border-gray-200 text-[11px] sm:text-xs text-gray-600 overflow-x-auto whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 border-t border-gray-200 text-[11px] sm:text-xs text-gray-600">
           {LEGEND_STATUSES.map((s) => (
-            <span key={s} className="flex items-center gap-1">
+            <span key={s} className="flex items-center gap-1 whitespace-nowrap">
               <span className={cn('w-2.5 h-2.5 rounded-sm border', STATUS_COLORS[s])} /> {STATUS_LABELS[s]}
             </span>
           ))}

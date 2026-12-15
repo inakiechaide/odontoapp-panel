@@ -295,7 +295,10 @@ export function AgendaGrid(props: AgendaGridProps) {
 
   const headerH = compact ? HEADER_HEIGHT_COMPACT : HEADER_HEIGHT
   return (
-    <div ref={scrollRef} className="flex overflow-auto overscroll-contain" style={{ maxHeight: 'var(--agenda-h, 70vh)' }}>
+    // items-start: cada columna mide lo que su contenido (si no, se estira solo al alto
+    // visible y las líneas verticales se cortan al hacer scroll)
+    <div ref={scrollRef} className={cn('flex items-start overscroll-contain', compact ? 'overflow-y-auto overflow-x-hidden' : 'overflow-auto')}
+      style={{ maxHeight: 'var(--agenda-h, 70vh)' }}>
       <div className={cn('flex-shrink-0 border-r border-gray-300 sticky left-0 bg-white z-30', compact ? 'w-8' : 'w-14')}>
         <div style={{ height: headerH }} className="border-b border-gray-300 sticky top-0 bg-white" />
         {hours.map((hour) => (
