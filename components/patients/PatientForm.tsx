@@ -25,6 +25,13 @@ export interface PatientFormValues {
   nroAfiliado: string
   planObraSocial: string
   alergias: string[]
+  motivoPrimeraConsulta: string
+  comoNosConocio: string
+  contactoEmergenciaNombre: string
+  contactoEmergenciaTel: string
+  tutorNombre: string
+  tutorDni: string
+  tutorRelacion: string
 }
 
 interface Duplicate {
@@ -62,6 +69,13 @@ function initial(d?: Partial<Patient> | Partial<PatientFormValues>): PatientForm
     nroAfiliado: v.nroAfiliado ?? '',
     planObraSocial: v.planObraSocial ?? '',
     alergias: Array.isArray(v.alergias) ? v.alergias : [],
+    motivoPrimeraConsulta: v.motivoPrimeraConsulta ?? '',
+    comoNosConocio: v.comoNosConocio ?? '',
+    contactoEmergenciaNombre: v.contactoEmergenciaNombre ?? '',
+    contactoEmergenciaTel: v.contactoEmergenciaTel ?? '',
+    tutorNombre: v.tutorNombre ?? '',
+    tutorDni: v.tutorDni ?? '',
+    tutorRelacion: v.tutorRelacion ?? '',
   }
 }
 
@@ -80,6 +94,9 @@ export function PatientForm({
   const telNorm = useMemo(() => normalizeArPhone(f.telefonoWhatsapp), [f.telefonoWhatsapp])
   const planes = opciones.find((o) => o.value === f.obraSocial)?.planes ?? []
   const tieneOS = !!f.obraSocial && f.obraSocial !== 'PARTICULAR'
+  const anios = f.fechaNacimiento ? Math.floor((Date.now() - new Date(f.fechaNacimiento).getTime()) / (365.25 * 86400_000)) : null
+  const esMenor = anios != null && anios < 18
+  const [verTutor, setVerTutor] = useState(false)
 
   // Aviso de posibles duplicados (DNI, WhatsApp o mismo nombre y apellido)
   async function checkDupes() {
@@ -128,6 +145,13 @@ export function PatientForm({
       nroAfiliado: tieneOS ? f.nroAfiliado.trim() || undefined : undefined,
       planObraSocial: tieneOS ? f.planObraSocial.trim() || undefined : undefined,
       alergias: f.alergias,
+      ...(compact && !f.motivoPrimeraConsulta.trim() ? {} : { motivoPrimeraConsulta: f.motivoPrimeraConsulta.trim() || null }),
+      ...(compact && !f.comoNosConocio.trim() ? {} : { comoNosConocio: f.comoNosConocio.trim() || null }),
+      ...(compact && !f.contactoEmergenciaNombre.trim() ? {} : { contactoEmergenciaNombre: f.contactoEmergenciaNombre.trim() || null }),
+      ...(compact && !f.contactoEmergenciaTel.trim() ? {} : { contactoEmergenciaTel: f.contactoEmergenciaTel.trim() || null }),
+      ...(compact && !f.tutorNombre.trim() ? {} : { tutorNombre: f.tutorNombre.trim() || null }),
+      ...(compact && !f.tutorDni.trim() ? {} : { tutorDni: f.tutorDni.trim() || null }),
+      ...(compact && !f.tutorRelacion.trim() ? {} : { tutorRelacion: f.tutorRelacion.trim() || null }),
     })
   }
 
@@ -260,6 +284,49 @@ export function PatientForm({
             )}
           </div>
         </div>
+      )}
+
+      {!compact && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={label}>Motivo de la primera consulta</label>
+            <input value={f.motivoPrimeraConsulta} onChange={(e) => set('motivoPrimeraConsulta', e.target.value)} className={input} placeholder="Ej: dolor en muela de abajo" />
+          </div>
+          <div>
+            <label className={label}>¿Cómo nos conoció?</label>
+            <select value={f.comoNosConocio} onChange={(e) => set('comoNosConocio', e.target.value)} className={input}>
+              <option value="">—</option>
+              {['Recomendación de un paciente', 'Instagram', 'Facebook', 'Google', 'Cartilla de la obra social', 'Pasó por el consultorio', 'Otro'].map((o) => <option key={o}>{o}</option>)}
+              {f.comoNosConocio && !['Recomendación de un paciente', 'Instagram', 'Facebook', 'Google', 'Cartilla de la obra social', 'Pasó por el consultorio', 'Otro'].includes(f.comoNosConocio) && <option>{f.comoNosConocio}</option>}
+            </select>
+          </div>
+          <div>
+            <label className={label}>Contacto de emergencia</label>
+            <input value={f.contactoEmergenciaNombre} onChange={(e) => set('contactoEmergenciaNombre', e.target.value)} className={input} placeholder="Nombre y vínculo" />
+          </div>
+          <div>
+            <label className={label}>Teléfono de emergencia</label>
+            <input value={f.contactoEmergenciaTel} onChange={(e) => set('contactoEmergenciaTel', e.target.value)} className={input} inputMode="tel" />
+          </div>
+        </div>
+      )}
+
+      {!compact && (esMenor || verTutor || !!f.tutorNombre) && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 space-y-2">
+          <p className="text-sm font-medium text-amber-900">{esMenor ? `Menor de edad (${anios} años): datos del adulto responsable` : 'Adulto responsable / tutor'}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input value={f.tutorNombre} onChange={(e) => set('tutorNombre', e.target.value)} className={input} placeholder="Nombre y apellido" />
+            <input value={f.tutorDni} onChange={(e) => set('tutorDni', e.target.value.replace(/\D/g, '').slice(0, 9))} className={input} placeholder="DNI" inputMode="numeric" />
+            <select value={f.tutorRelacion} onChange={(e) => set('tutorRelacion', e.target.value)} className={input}>
+              <option value="">Vínculo…</option>
+              {['Madre', 'Padre', 'Tutor/a', 'Abuelo/a', 'Otro'].map((o) => <option key={o}>{o}</option>)}
+            </select>
+          </div>
+          <p className="text-xs text-amber-800">Es quien firma los consentimientos.</p>
+        </div>
+      )}
+      {!compact && !esMenor && !verTutor && !f.tutorNombre && (
+        <button type="button" onClick={() => setVerTutor(true)} className="text-xs text-brand-700 hover:underline">+ Agregar adulto responsable / tutor</button>
       )}
 
       {!compact && (

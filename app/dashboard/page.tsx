@@ -172,7 +172,11 @@ export default function DashboardPage() {
                     <p className="text-sm font-medium text-gray-900 truncate">{a.patient.nombre} {a.patient.apellido}</p>
                     <p className="text-xs text-gray-400">{formatTime(a.fechaHora)} · {a.dentist.user.nombre} {a.dentist.user.apellido}</p>
                   </div>
-                  {a.status === 'EN_SALA' ? (
+                  {user?.role !== 'RECEPTIONIST' && (a.status === 'EN_SALA' || a.status === 'EN_CURSO') ? (
+                    <Link href={`/dashboard/atencion/${a.id}`} className="px-3 py-1.5 text-xs bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium">
+                      {a.status === 'EN_SALA' ? 'Atender' : 'Abrir atención'}
+                    </Link>
+                  ) : a.status === 'EN_SALA' ? (
                     <button onClick={() => cambiarEstado(a.id, 'EN_CURSO')} className="px-2.5 py-1.5 text-xs bg-brand-600 text-white rounded-lg hover:bg-brand-700">Pasar</button>
                   ) : (
                     <span className={cn('px-2 py-1 rounded-full text-xs font-medium border', STATUS_COLORS[a.status as keyof typeof STATUS_COLORS])}>{(STATUS_LABELS as any)[a.status]}</span>

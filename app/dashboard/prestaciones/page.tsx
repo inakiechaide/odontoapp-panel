@@ -18,11 +18,13 @@ interface Prestacion {
   precioArs: string | null
   duracionMin: number | null
   requiereMultipleSesiones: boolean
+  requiereConsentimiento?: boolean
+  plantillaEvolucion?: string | null
   activo: boolean
 }
 
-type Form = { nombre: string; precioArs: string; duracionMin: string; codigoNomenclador: string; descripcion: string; requiereMultipleSesiones: boolean }
-const vacio: Form = { nombre: '', precioArs: '', duracionMin: '30', codigoNomenclador: '', descripcion: '', requiereMultipleSesiones: false }
+type Form = { nombre: string; precioArs: string; duracionMin: string; codigoNomenclador: string; descripcion: string; requiereMultipleSesiones: boolean; requiereConsentimiento: boolean; plantillaEvolucion: string }
+const vacio: Form = { nombre: '', precioArs: '', duracionMin: '30', codigoNomenclador: '', descripcion: '', requiereMultipleSesiones: false, requiereConsentimiento: false, plantillaEvolucion: '' }
 
 export default function PrestacionesPage() {
   const qc = useQueryClient()
@@ -65,6 +67,8 @@ export default function PrestacionesPage() {
       codigoNomenclador: p.codigoNomenclador ?? '',
       descripcion: p.descripcion ?? '',
       requiereMultipleSesiones: p.requiereMultipleSesiones,
+      requiereConsentimiento: !!p.requiereConsentimiento,
+      plantillaEvolucion: p.plantillaEvolucion ?? '',
     })
   }
 
@@ -187,7 +191,7 @@ export default function PrestacionesPage() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 truncate">{p.nombre}{!p.activo && <span className="ml-1 text-xs text-gray-500">(desactivada)</span>}</p>
               <p className="text-xs text-gray-400 truncate">
-                {[p.codigoNomenclador ? `Cód. ${p.codigoNomenclador}` : null, p.duracionMin ? `${p.duracionMin} min` : null, p.requiereMultipleSesiones ? 'Varias sesiones' : null].filter(Boolean).join(' · ') || '—'}
+                {[p.codigoNomenclador ? `Cód. ${p.codigoNomenclador}` : null, p.duracionMin ? `${p.duracionMin} min` : null, p.requiereMultipleSesiones ? 'Varias sesiones' : null, p.requiereConsentimiento ? 'Con consentimiento' : null].filter(Boolean).join(' · ') || '—'}
               </p>
             </div>
             <p className={cn('text-sm font-semibold whitespace-nowrap', p.precioArs ? 'text-gray-900' : 'text-gray-400')}>
@@ -243,6 +247,15 @@ export default function PrestacionesPage() {
                 <input type="checkbox" checked={f.requiereMultipleSesiones} onChange={(e) => setF({ ...f, requiereMultipleSesiones: e.target.checked })} className="rounded" />
                 Requiere varias sesiones
               </label>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={f.requiereConsentimiento} onChange={(e) => setF({ ...f, requiereConsentimiento: e.target.checked })} className="rounded" />
+                Requiere consentimiento firmado
+              </label>
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Plantilla de evolución <span className="font-normal">(se ofrece al tildarla en la atención)</span></label>
+                <textarea value={f.plantillaEvolucion} onChange={(e) => setF({ ...f, plantillaEvolucion: e.target.value })} rows={3} className={cn(input, 'resize-none')}
+                  placeholder="Ej: Anestesia infiltrativa. Aislamiento relativo. Remoción de caries. Restauración con resina compuesta A2. Control de oclusión." />
+              </div>
             </div>
             <div className="flex justify-end gap-2 px-6 py-4 border-t border-gray-200">
               <button onClick={() => setEditando(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>

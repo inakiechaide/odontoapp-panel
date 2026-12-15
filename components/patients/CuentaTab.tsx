@@ -11,6 +11,7 @@ import { useTreatmentsCatalog } from '@/hooks/useCatalog'
 
 export interface BudgetItemDraft {
   treatmentId?: string | null
+  planItemId?: string | null
   descripcion: string
   dientes: string // "11, 21"
   cantidad: number
@@ -27,7 +28,7 @@ interface Budget {
   validoHasta: string | null
   aceptadoAt: string | null
   createdAt: string
-  items: { id: string; treatmentId: string | null; descripcion: string; dientes: number[]; cantidad: number; precioUnitario: string; subtotal: string }[]
+  items: { id: string; treatmentId: string | null; planItemId?: string | null; descripcion: string; dientes: number[]; cantidad: number; precioUnitario: string; subtotal: string }[]
 }
 
 interface Movement {
@@ -66,7 +67,7 @@ export function BudgetEditor({
   const [items, setItems] = useState<BudgetItemDraft[]>(() =>
     budget
       ? budget.items.map((i) => ({
-          treatmentId: i.treatmentId, descripcion: i.descripcion, dientes: (i.dientes ?? []).join(', '),
+          treatmentId: i.treatmentId, planItemId: i.planItemId ?? null, descripcion: i.descripcion, dientes: (i.dientes ?? []).join(', '),
           cantidad: i.cantidad, precioUnitario: String(Number(i.precioUnitario)),
         }))
       : initialItems?.length ? initialItems : [emptyItem()],
@@ -97,6 +98,7 @@ export function BudgetEditor({
       notas,
       items: items.filter((i) => i.descripcion.trim()).map((i) => ({
         treatmentId: i.treatmentId || null,
+        planItemId: i.planItemId || null,
         descripcion: i.descripcion.trim(),
         dientes: i.dientes.split(/[,\s]+/).map((x) => parseInt(x)).filter((x) => Number.isInteger(x) && x > 0),
         cantidad: i.cantidad || 1,

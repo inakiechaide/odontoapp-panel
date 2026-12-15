@@ -150,3 +150,32 @@ export function validateCuil(cuil: string): boolean {
   const check = rem === 0 ? 0 : rem === 1 ? 9 : 11 - rem
   return check === parseInt(clean[10])
 }
+
+// Abre WhatsApp después de una llamada al servidor sin que el navegador lo bloquee como ventana emergente
+export async function abrirWhatsApp(getUrl: () => Promise<string | null>) {
+  const w = typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null
+  try {
+    const url = await getUrl()
+    if (url && w) w.location.href = url
+    else w?.close()
+    return url
+  } catch (e) {
+    w?.close()
+    throw e
+  }
+}
+
+// Imprime un documento de texto simple (indicaciones, certificado, derivación, consentimiento)
+export function imprimirTexto(titulo: string, texto: string, encabezado?: { nombre?: string | null; direccion?: string | null; telefono?: string | null }) {
+  const w = window.open('', '_blank')
+  if (!w) return
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
+<style>body{font-family:Arial,Helvetica,sans-serif;color:#111;max-width:720px;margin:32px auto;padding:0 24px;font-size:14px;line-height:1.55}
+header{border-bottom:1px solid #ccc;padding-bottom:10px;margin-bottom:18px}header b{font-size:17px}header div{color:#555;font-size:12px}
+h1{font-size:18px;margin:0 0 14px}.t{white-space:pre-wrap}@media print{body{margin:0}}</style></head><body>
+<header><b>${esc(encabezado?.nombre || 'Consultorio odontológico')}</b><div>${esc([encabezado?.direccion, encabezado?.telefono].filter(Boolean).join(' · '))}</div></header>
+<h1>${esc(titulo)}</h1><div class="t">${esc(texto)}</div>
+<script>window.onload=function(){window.print()}</script></body></html>`)
+  w.document.close()
+}

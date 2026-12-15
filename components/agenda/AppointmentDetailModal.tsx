@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -58,6 +59,8 @@ export function AppointmentDetailModal() {
   const { data: dentists } = useDentists()
   const { label: osLabel } = useObrasSociales()
   const puedeEvolucionar = user?.role !== 'RECEPTIONIST'
+  const router = useRouter()
+  const abrirAtencion = () => { closeModal(); router.push(`/dashboard/atencion/${appointmentId}`) }
 
   const [panel, setPanel] = useState<Panel>('main')
   const [motivo, setMotivo] = useState('')
@@ -232,8 +235,10 @@ export function AppointmentDetailModal() {
   const siguiente: { label: string; icon: any; action: () => void } | null = !appt ? null
     : appt.status === 'PENDIENTE' ? { label: 'Confirmar turno', icon: Check, action: () => marcar('CONFIRMADO', undefined, false) }
     : appt.status === 'CONFIRMADO' ? { label: 'Llegó · a sala de espera', icon: Armchair, action: () => marcar('EN_SALA', undefined, false) }
-    : appt.status === 'EN_SALA' ? { label: 'Pasar a atención', icon: Stethoscope, action: () => marcar('EN_CURSO', undefined, false) }
-    : appt.status === 'EN_CURSO' ? { label: 'Terminar atención', icon: Check, action: () => setPanel('atendido') }
+    : appt.status === 'EN_SALA' ? { label: 'Pasar a atención', icon: Stethoscope, action: puedeEvolucionar ? abrirAtencion : () => marcar('EN_CURSO', undefined, false) }
+    : appt.status === 'EN_CURSO' ? (puedeEvolucionar
+      ? { label: 'Abrir atención', icon: Stethoscope, action: abrirAtencion }
+      : { label: 'Terminar atención', icon: Check, action: () => setPanel('atendido') })
     : null
 
   return (
@@ -297,11 +302,16 @@ export function AppointmentDetailModal() {
                   </button>
                 )}
 
+                {activo && puedeEvolucionar && (appt.status === 'PENDIENTE' || appt.status === 'CONFIRMADO') && (
+                  <button onClick={abrirAtencion} className={cn(btn, 'w-full border border-brand-200 text-brand-700 hover:bg-brand-50')}>
+                    <Stethoscope className="w-4 h-4" /> Atender ahora
+                  </button>
+                )}
                 {activo && (
                   <div className="grid grid-cols-2 gap-2">
-                    {appt.status !== 'EN_CURSO' && (
+                    {(appt.status !== 'EN_CURSO' || puedeEvolucionar) && (
                       <button onClick={() => setPanel('atendido')} className={cn(btn, 'border border-emerald-200 text-emerald-700 hover:bg-emerald-50')}>
-                        <Check className="w-4 h-4" /> Atendido
+                        <Check className="w-4 h-4" /> {appt.status === 'EN_CURSO' ? 'Cierre rápido' : 'Atendido'}
                       </button>
                     )}
                     <button onClick={() => setPanel('reprogramar')} className={cn(btn, 'border border-gray-200 text-gray-700 hover:bg-gray-50')}>

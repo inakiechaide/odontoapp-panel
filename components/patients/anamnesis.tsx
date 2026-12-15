@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, History, Save, X } from 'lucide-react'
+import { AlertTriangle, History, Save, X, Send, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
-import { cn, formatDateTime } from '@/lib/utils'
+import { cn, formatDateTime, waLink } from '@/lib/utils'
 
 // Antecedentes que se muestran como alerta en la ficha y en el turno
 export const ANAMNESIS_ALERTAS: { key: string; label: string; detalle?: string }[] = [
@@ -48,6 +48,20 @@ export interface AnamnesisData {
   observaciones?: string
 }
 
+export interface AnamnesisVersion {
+  id: string
+  data: AnamnesisData
+  createdAt: string
+  createdByNombre: string | null
+  origen?: string
+  revisada?: boolean
+  revisadaPor?: string | null
+}
+
+// Anamnesis de más de un año: conviene actualizarla
+export const anamnesisVencida = (v?: { createdAt: string } | null) =>
+  !!v && Date.now() - new Date(v.createdAt).getTime() > 365 * 86400_000
+
 export function alertasDe(data?: AnamnesisData | null, alergiasFicha?: string[]): string[] {
   const out: string[] = []
   const alergias = Array.from(new Set([...(alergiasFicha ?? []), ...(data?.alergias ?? [])].map((a) => a.trim()).filter(Boolean)))
@@ -74,19 +88,102 @@ export function AlertBanner({ alertas }: { alertas: string[] }) {
 }
 
 export function useAnamnesis(patientId: string) {
-  return useQuery<{ vigente: { data: AnamnesisData; createdAt: string; createdByNombre: string | null } | null; versiones: any[] }>({
+  return useQuery<{ vigente: AnamnesisVersion | null; versiones: AnamnesisVersion[] }>({
     queryKey: ['patient-anamnesis', patientId],
     queryFn: async () => (await api.get(`/patients/${patientId}/anamnesis`)).data,
     enabled: !!patientId,
   })
 }
 
-export function AnamnesisTab({ patientId, alergiasFicha }: { patientId: string; alergiasFicha?: string[] }) {
+// Campos del formulario (se usan en la ficha y en el formulario que completa el paciente por enlace)
+export function AnamnesisFields({ f, setF, paciente = false }: {
+  f: AnamnesisData
+  setF: (fn: (p: AnamnesisData) => AnamnesisData) => void
+  paciente?: boolean
+}) {
+  const [alergiaInput, setAlergiaInput] = useState('')
+  const toggle = (k: string) => setF((p) => ({ ...p, flags: { ...p.flags, [k]: !p.flags?.[k] } }))
+  const setDet = (k: string, v: string) => setF((p) => ({ ...p, detalles: { ...p.detalles, [k]: v } }))
+  const addAlergia = () => {
+    const a = alergiaInput.trim()
+    if (a && !f.alergias?.includes(a)) setF((p) => ({ ...p, alergias: [...(p.alergias ?? []), a] }))
+    setAlergiaInput('')
+  }
+  const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
+
+  const renderCheck = (k: string, label: string, detalle?: string) => (
+    <div key={k} className={cn('rounded-lg border p-2.5', f.flags?.[k] ? 'border-red-200 bg-red-50/60' : 'border-gray-200')}>
+      <label className="flex items-center gap-2.5 text-sm text-gray-800 cursor-pointer min-h-[28px]">
+        <input type="checkbox" checked={!!f.flags?.[k]} onChange={() => toggle(k)} className="rounded w-4 h-4" />
+        {label}
+      </label>
+      {detalle && f.flags?.[k] && (
+        <input value={f.detalles?.[k] ?? ''} onChange={(e) => setDet(k, e.target.value)} placeholder={detalle} className={cn(input, 'mt-2 py-1.5')} />
+      )}
+    </div>
+  )
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5 space-y-3">
+        <h3 className="font-semibold text-gray-800 text-sm">{paciente ? '¿Tenés alguna alergia? (medicamentos, látex, alimentos…)' : 'Alergias'}</h3>
+        <div className="flex gap-2">
+          <input value={alergiaInput} onChange={(e) => setAlergiaInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addAlergia())} className={input} placeholder="Ej: Penicilina, látex, AINEs" />
+          <button type="button" onClick={addAlergia} className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm">Agregar</button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(f.alergias ?? []).length === 0 && <span className="text-sm text-gray-400">{paciente ? 'Ninguna' : 'Sin alergias conocidas'}</span>}
+          {(f.alergias ?? []).map((a) => (
+            <span key={a} className="flex items-center gap-1 px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 text-xs rounded-full">
+              {a}
+              <button type="button" aria-label={`Quitar ${a}`} onClick={() => setF((p) => ({ ...p, alergias: (p.alergias ?? []).filter((x) => x !== a) }))}><X className="w-3 h-3" /></button>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
+        <h3 className="font-semibold text-gray-800 text-sm mb-3">
+          {paciente ? 'Marcá lo que corresponda' : <>Antecedentes de riesgo <span className="font-normal text-gray-400">(se muestran como alerta)</span></>}
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          {ANAMNESIS_ALERTAS.map((a) => renderCheck(a.key, a.label, a.detalle))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
+        <h3 className="font-semibold text-gray-800 text-sm mb-3">Otros antecedentes</h3>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          {ANAMNESIS_OTROS.map((a) => renderCheck(a.key, a.label))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {([
+          ['medicacion', paciente ? '¿Qué medicación tomás?' : 'Medicación actual'],
+          ['cirugias', 'Cirugías / internaciones previas'],
+          ['antecedentes', 'Otras enfermedades'],
+          ['observaciones', paciente ? '¿Algo más que quieras contarnos?' : 'Observaciones'],
+        ] as const).map(([k, l]) => (
+          <div key={k}>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{l}</label>
+            <textarea value={(f as any)[k] ?? ''} onChange={(e) => setF((p) => ({ ...p, [k]: e.target.value }))} rows={3} className={cn(input, 'resize-none')} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function AnamnesisTab({ patientId, alergiasFicha, telefono, nombre }: {
+  patientId: string; alergiasFicha?: string[]; telefono?: string | null; nombre?: string
+}) {
   const qc = useQueryClient()
   const { data, isLoading } = useAnamnesis(patientId)
   const [f, setF] = useState<AnamnesisData>({ flags: {}, detalles: {}, alergias: [] })
-  const [alergiaInput, setAlergiaInput] = useState('')
   const [saving, setSaving] = useState(false)
+  const [enviando, setEnviando] = useState(false)
   const [verHistorial, setVerHistorial] = useState(false)
 
   useEffect(() => {
@@ -102,12 +199,9 @@ export function AnamnesisTab({ patientId, alergiasFicha }: { patientId: string; 
     })
   }, [data, alergiasFicha])
 
-  const toggle = (k: string) => setF((p) => ({ ...p, flags: { ...p.flags, [k]: !p.flags?.[k] } }))
-  const setDet = (k: string, v: string) => setF((p) => ({ ...p, detalles: { ...p.detalles, [k]: v } }))
-  const addAlergia = () => {
-    const a = alergiaInput.trim()
-    if (a && !f.alergias?.includes(a)) setF((p) => ({ ...p, alergias: [...(p.alergias ?? []), a] }))
-    setAlergiaInput('')
+  const refrescar = () => {
+    qc.invalidateQueries({ queryKey: ['patient-anamnesis', patientId] })
+    qc.invalidateQueries({ queryKey: ['patients', patientId] })
   }
 
   async function guardar() {
@@ -115,8 +209,7 @@ export function AnamnesisTab({ patientId, alergiasFicha }: { patientId: string; 
     try {
       await api.put(`/patients/${patientId}/anamnesis`, { data: f })
       toast.success('Anamnesis guardada (nueva versión)')
-      qc.invalidateQueries({ queryKey: ['patient-anamnesis', patientId] })
-      qc.invalidateQueries({ queryKey: ['patients', patientId] })
+      refrescar()
     } catch {
       toast.error('No se pudo guardar la anamnesis')
     } finally {
@@ -124,97 +217,87 @@ export function AnamnesisTab({ patientId, alergiasFicha }: { patientId: string; 
     }
   }
 
-  if (isLoading) return <div className="p-8 text-center text-gray-400">Cargando…</div>
-  const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
+  async function revisar() {
+    if (!data?.vigente) return
+    try {
+      await api.post(`/anamnesis/${data.vigente.id}/revisar`)
+      toast.success('Anamnesis revisada')
+      refrescar()
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'No se pudo marcar como revisada')
+    }
+  }
 
-  const renderCheck = (k: string, label: string, detalle?: string) => (
-    <div key={k} className={cn('rounded-lg border p-2.5', f.flags?.[k] ? 'border-red-200 bg-red-50/60' : 'border-gray-200')}>
-      <label className="flex items-center gap-2 text-sm text-gray-800 cursor-pointer">
-        <input type="checkbox" checked={!!f.flags?.[k]} onChange={() => toggle(k)} className="rounded" />
-        {label}
-      </label>
-      {detalle && f.flags?.[k] && (
-        <input value={f.detalles?.[k] ?? ''} onChange={(e) => setDet(k, e.target.value)} placeholder={detalle} className={cn(input, 'mt-2 py-1.5')} />
-      )}
-    </div>
-  )
+  async function enviarEnlace() {
+    setEnviando(true)
+    try {
+      const { token } = (await api.post(`/patients/${patientId}/anamnesis/link`)).data
+      const url = `${window.location.origin}/anamnesis/${token}`
+      const msg = `Hola${nombre ? ` ${nombre}` : ''}! Antes de tu turno, ¿podés completar este formulario de salud? Te lleva 2 minutos: ${url}`
+      const wa = waLink(telefono, msg)
+      if (wa) window.open(wa, '_blank')
+      else { await navigator.clipboard?.writeText(url).catch(() => {}); toast.success('Enlace copiado (el paciente no tiene WhatsApp cargado)') }
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'No se pudo generar el enlace')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  if (isLoading) return <div className="p-8 text-center text-gray-400">Cargando…</div>
+  const v = data?.vigente
+  const sinRevisar = v?.origen === 'PACIENTE' && v.revisada === false
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-gray-500">
-          {data?.vigente
-            ? <>Última actualización: {formatDateTime(data.vigente.createdAt)}{data.vigente.createdByNombre ? ` por ${data.vigente.createdByNombre}` : ''}</>
+          {v
+            ? <>Última actualización: {formatDateTime(v.createdAt)}{v.createdByNombre ? ` · ${v.createdByNombre}` : ''}</>
             : 'Todavía no se cargó la anamnesis de este paciente.'}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button onClick={enviarEnlace} disabled={enviando} className="flex items-center gap-1.5 px-3 py-2 border border-green-300 text-green-800 rounded-lg text-sm hover:bg-green-50 disabled:opacity-60">
+            <Send className="w-3.5 h-3.5" /> {enviando ? 'Generando…' : 'Que la complete el paciente'}
+          </button>
           {(data?.versiones?.length ?? 0) > 1 && (
-            <button onClick={() => setVerHistorial((v) => !v)} className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-50">
+            <button onClick={() => setVerHistorial((x) => !x)} className="flex items-center gap-1.5 px-3 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50">
               <History className="w-3.5 h-3.5" /> Versiones
             </button>
           )}
-          <button onClick={guardar} disabled={saving} className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white rounded-lg text-sm hover:bg-brand-700 disabled:opacity-60">
+          <button onClick={guardar} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 bg-brand-600 text-white rounded-lg text-sm hover:bg-brand-700 disabled:opacity-60">
             <Save className="w-3.5 h-3.5" /> {saving ? 'Guardando…' : 'Guardar'}
           </button>
         </div>
       </div>
 
+      {sinRevisar && (
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
+          <p className="text-sm text-amber-900">La completó el paciente desde el enlace. Revisala con él antes de atender.</p>
+          <button onClick={revisar} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm hover:bg-amber-700">
+            <CheckCircle2 className="w-4 h-4" /> Marcar como revisada
+          </button>
+        </div>
+      )}
+      {!sinRevisar && anamnesisVencida(v) && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+          La anamnesis tiene más de un año. Conviene actualizarla (podés mandarle el enlace al paciente).
+        </div>
+      )}
+
       {verHistorial && (
         <div className="bg-gray-50 rounded-xl border border-gray-200 p-3 text-sm space-y-1">
-          {data?.versiones.map((v: any) => (
-            <p key={v.id} className="text-gray-600">
-              {formatDateTime(v.createdAt)} · {v.createdByNombre ?? '—'} · {alertasDe(v.data).length} alertas
+          {data?.versiones.map((x) => (
+            <p key={x.id} className="text-gray-600">
+              {formatDateTime(x.createdAt)} · {x.createdByNombre ?? '—'} · {alertasDe(x.data).length} alertas
+              {x.origen === 'PACIENTE' && (x.revisada ? ` · revisada${x.revisadaPor ? ` por ${x.revisadaPor}` : ''}` : ' · sin revisar')}
             </p>
           ))}
           <p className="text-xs text-gray-400">Cada vez que se guarda queda una versión nueva; las anteriores no se modifican.</p>
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
-        <h3 className="font-semibold text-gray-800 text-sm">Alergias</h3>
-        <div className="flex gap-2">
-          <input value={alergiaInput} onChange={(e) => setAlergiaInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addAlergia())} className={input} placeholder="Ej: Penicilina, látex, AINEs" />
-          <button type="button" onClick={addAlergia} className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm">Agregar</button>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {(f.alergias ?? []).length === 0 && <span className="text-sm text-gray-400">Sin alergias conocidas</span>}
-          {(f.alergias ?? []).map((a) => (
-            <span key={a} className="flex items-center gap-1 px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 text-xs rounded-full">
-              {a}
-              <button type="button" onClick={() => setF((p) => ({ ...p, alergias: (p.alergias ?? []).filter((x) => x !== a) }))}><X className="w-3 h-3" /></button>
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-xl border border-gray-200 p-5">
-        <h3 className="font-semibold text-gray-800 text-sm mb-3">Antecedentes de riesgo <span className="font-normal text-gray-400">(se muestran como alerta)</span></h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          {ANAMNESIS_ALERTAS.map((a) => renderCheck(a.key, a.label, a.detalle))}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-xl border border-gray-200 p-5">
-        <h3 className="font-semibold text-gray-800 text-sm mb-3">Otros antecedentes</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          {ANAMNESIS_OTROS.map((a) => renderCheck(a.key, a.label))}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-xl border border-gray-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-        {([
-          ['medicacion', 'Medicación actual'],
-          ['cirugias', 'Cirugías / internaciones previas'],
-          ['antecedentes', 'Otras enfermedades'],
-          ['observaciones', 'Observaciones'],
-        ] as const).map(([k, l]) => (
-          <div key={k}>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{l}</label>
-            <textarea value={(f as any)[k] ?? ''} onChange={(e) => setF((p) => ({ ...p, [k]: e.target.value }))} rows={3} className={cn(input, 'resize-none')} />
-          </div>
-        ))}
-      </div>
+      <AnamnesisFields f={f} setF={setF} />
     </div>
   )
 }

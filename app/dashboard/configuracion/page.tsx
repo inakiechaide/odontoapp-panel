@@ -8,6 +8,7 @@ import AiSettingsCard from '@/components/settings/AiSettingsCard'
 import ChangePasswordCard from '@/components/settings/ChangePasswordCard'
 import ScheduleCard from '@/components/settings/ScheduleCard'
 import ClinicDataCard from '@/components/settings/ClinicDataCard'
+import TemplatesCard from '@/components/settings/TemplatesCard'
 import { useUIStore } from '@/stores/ui.store'
 
 interface WAStatus {
@@ -57,6 +58,7 @@ export default function ConfiguracionPage() {
       <h1 className="text-xl font-bold text-gray-900">Configuración</h1>
 
       <ClinicDataCard />
+      <TemplatesCard />
 
       {/* WhatsApp */}
       <div className="bg-white rounded-xl border border-gray-200 p-6">
