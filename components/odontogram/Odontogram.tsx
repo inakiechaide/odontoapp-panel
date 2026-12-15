@@ -65,6 +65,20 @@ const PRESTACIONES: Prestacion[] = [
 ]
 const P_BY_ID: Record<string, Prestacion> = Object.fromEntries(PRESTACIONES.map((p) => [p.id, p]))
 
+// Arma una marca a partir de una prestación (la usa el dictado por voz).
+// Para las de "caras" sin cara indicada: oclusal en posteriores, vestibular en anteriores.
+export function crearMarca(presId: string, diente: number, cara?: Cara | null, grado?: number): OdontogramMark | null {
+  const p = P_BY_ID[presId]
+  if (!p) return null
+  const anterior = diente % 10 <= 3
+  const c: Cara = p.slot === 'cara' ? (cara ?? (anterior && p.id !== 'conducto' && p.id !== 'conducto_realizado' ? 'V' : 'O'))
+    : p.slot === 'pieza' ? 'TODO' : p.slot === 'apice' ? 'APICE' : p.slot === 'furca' ? 'FURCA'
+    : p.slot === 'margen' ? 'MARGEN' : p.slot === 'inter' ? 'INTER' : 'UNIDA'
+  return { diente, cara: c, grupo: p.color === 'rojo' ? 'existente' : 'por_hacer', tipo: p.grados ? `${p.id}_${grado ?? 1}` : p.id }
+}
+export const usaCaras = (presId: string) => P_BY_ID[presId]?.slot === 'cara'
+export const marcaKey = (m: { diente: number; cara: string }) => `${m.diente}-${m.cara}`
+
 // Resuelve la prestación de una marca (soporta furca_1/2/3)
 function presDe(tipo?: string): { p?: Prestacion; grado?: number } {
   if (!tipo) return {}

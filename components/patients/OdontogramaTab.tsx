@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Save, History } from 'lucide-react'
+import { Save, History, Mic } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { cn, formatDateTime } from '@/lib/utils'
-import { Odontogram, type OdontogramMark } from '@/components/odontogram/Odontogram'
+import { Odontogram, marcaKey, type OdontogramMark } from '@/components/odontogram/Odontogram'
+import { DictadoOdontograma } from '@/components/odontogram/DictadoOdontograma'
 
 interface Snapshot { id: string; marks: OdontogramMark[]; esInicial: boolean; createdAt: string; createdByNombre: string | null }
 
@@ -15,6 +16,7 @@ export function OdontogramaTab({ patientId, onDirtyChange, readOnly = false }: {
   const [marks, setMarks] = useState<OdontogramMark[]>([])
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [dictando, setDictando] = useState(false)
   const [vista, setVista] = useState<string>('actual') // 'actual' | snapshot id
 
   const { data: actual } = useQuery<OdontogramMark[]>({
@@ -77,6 +79,9 @@ export function OdontogramaTab({ patientId, onDirtyChange, readOnly = false }: {
         </div>
         {vista === 'actual' ? (
           readOnly ? null : <div className="flex gap-2">
+            <button onClick={() => setDictando((v) => !v)} className={cn('flex items-center gap-1.5 px-3 py-1.5 border text-sm rounded-lg', dictando ? 'bg-brand-50 border-brand-300 text-brand-800' : 'border-gray-300 text-gray-700 hover:bg-gray-50')}>
+              <Mic className="w-3.5 h-3.5" /> Dictar
+            </button>
             <button onClick={guardar} disabled={saving || !dirty} className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 text-white text-sm rounded-lg hover:bg-brand-700 disabled:opacity-50">
               <Save className="w-3.5 h-3.5" /> {saving ? 'Guardando…' : 'Guardar odontograma'}
             </button>
@@ -90,6 +95,15 @@ export function OdontogramaTab({ patientId, onDirtyChange, readOnly = false }: {
         <p className="text-xs text-gray-500 bg-gray-50 rounded-lg p-2">
           Viendo {snapshot.esInicial ? 'el odontograma inicial' : 'una versión anterior'} del {formatDateTime(snapshot.createdAt)} (solo lectura).
         </p>
+      )}
+
+      {dictando && vista === 'actual' && !readOnly && (
+        <DictadoOdontograma onCerrar={() => setDictando(false)} onAplicar={(nuevas) => {
+          const m = new Map(marks.map((x) => [marcaKey(x), x]))
+          nuevas.forEach((x) => m.set(marcaKey(x), x))
+          setMarks(Array.from(m.values()))
+          setDirty(true)
+        }} />
       )}
 
       {vista === 'actual' ? (
