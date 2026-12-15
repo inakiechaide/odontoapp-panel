@@ -21,6 +21,7 @@ import { OdontogramaTab } from '@/components/patients/OdontogramaTab'
 import { PlanTratamiento, piezasDe } from '@/components/clinical/PlanTratamiento'
 import { HistoriaClinica, CAT_INICIAL } from '@/components/clinical/HistoriaClinica'
 import { DocumentosModal } from '@/components/clinical/Documents'
+import { DarTurnoRapido } from '@/components/agenda/TurnoRapido'
 
 type Tab = 'resumen' | 'clinica' | 'historia' | 'anamnesis' | 'admin'
 const TABS: { id: Tab; label: string }[] = [
@@ -308,6 +309,10 @@ function Resumen({ patient: p, appts, irA, darTurno, anam, fotosIniciales }: {
         <h3 className="font-semibold text-gray-900 text-sm mb-1">Turnos</h3>
         <p className="text-gray-600">Próximo: <b className="text-gray-800">{proximo ? `${formatDateTime(proximo.fechaHora)} · ${proximo.tipoTratamiento || 'Consulta'}` : 'no tiene'}</b></p>
         <p className="text-gray-600">Turnos registrados: {appts.length} · Ausencias: {appts.filter((a) => a.status === 'AUSENTE').length}</p>
+        <div className="pt-2">
+          <p className="text-xs font-medium text-gray-500 mb-1.5">Dar turno en…</p>
+          <DarTurnoRapido patient={p} dentistId={appts[0]?.dentistId ?? null} />
+        </div>
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 p-4 text-sm space-y-1.5">

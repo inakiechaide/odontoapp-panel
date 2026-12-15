@@ -19,6 +19,7 @@ import {
   cn, formatDateTime, money, STATUS_LABELS, STATUS_COLORS, ATTENDED_STATUSES, FREE_STATUSES, MEDIOS_PAGO,
 } from '@/lib/utils'
 import { alertasDe } from '@/components/patients/anamnesis'
+import { DarTurnoRapido } from './TurnoRapido'
 import type { AppointmentStatus } from '@/types'
 
 interface AppointmentDetail {
@@ -330,6 +331,12 @@ export function AppointmentDetailModal() {
                   </div>
                 )}
 
+                {!activo && ATTENDED_STATUSES.includes(appt.status) && appt.patient && (
+                  <div className="rounded-xl border border-gray-200 p-3">
+                    <p className="text-sm font-medium text-gray-700 mb-2">Próximo turno</p>
+                    <DarTurnoRapido patient={appt.patient} dentistId={appt.dentistId} />
+                  </div>
+                )}
                 {!activo && ATTENDED_STATUSES.includes(appt.status) && (
                   <button onClick={() => setPanel('atendido')} className={cn(btn, 'w-full border border-emerald-200 text-emerald-700 hover:bg-emerald-50')}>
                     <CircleDollarSign className="w-4 h-4" /> Agregar evolución o cobro

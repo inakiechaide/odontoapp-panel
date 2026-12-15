@@ -22,6 +22,7 @@ import { OdontogramaTab } from '@/components/patients/OdontogramaTab'
 import { PlanTratamiento, piezasDe } from '@/components/clinical/PlanTratamiento'
 import { CAT_EVOLUCION } from '@/components/clinical/HistoriaClinica'
 import { DocumentosModal } from '@/components/clinical/Documents'
+import { DarTurnoRapido } from '@/components/agenda/TurnoRapido'
 
 const ANESTESICOS = ['Lidocaína 2% c/ epinefrina', 'Carticaína 4% c/ epinefrina', 'Mepivacaína 3% s/ vaso', 'Prilocaína 3% c/ felipresina', 'Tópica']
 const FRASES = [
@@ -38,7 +39,6 @@ export default function AtencionPage() {
   const router = useRouter()
   const qc = useQueryClient()
   const user = useUIStore((s) => s.user)
-  const openModal = useUIStore((s) => s.openModal)
 
   const { data: appt, isLoading } = useQuery<any>({
     queryKey: ['appointment', id],
@@ -174,18 +174,6 @@ export default function AtencionPage() {
     }
   }
 
-  const proximoTurno = (dias: number) => {
-    const d = new Date(appt.fechaHora)
-    d.setDate(d.getDate() + dias)
-    openModal('new-appointment', {
-      prefillDate: d.toISOString(),
-      prefillPatient: {
-        id: patient?.id ?? patientId, nombre: appt.patient.nombre, apellido: appt.patient.apellido,
-        telefonoWhatsapp: (patient as any)?.telefonoWhatsapp ?? null, obraSocial: (patient as any)?.obraSocial ?? null, alergias: (patient as any)?.alergias ?? [],
-      },
-    })
-  }
-
   if (user?.role === 'RECEPTIONIST') return <div className="p-8 text-center text-gray-500">El modo atención es para odontólogos.</div>
   if (isLoading || !appt) return <div className="p-10 flex justify-center"><Loader2 className="w-6 h-6 text-gray-300 animate-spin" /></div>
 
@@ -207,14 +195,7 @@ export default function AtencionPage() {
         </div>
         <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
           <p className="font-semibold text-gray-800 flex items-center gap-2"><CalendarPlus className="w-4 h-4" /> Próximo turno</p>
-          <div className="grid grid-cols-4 gap-2">
-            {[7, 14, 21, 30].map((d) => (
-              <button key={d} onClick={() => proximoTurno(d)} className="py-3 border border-gray-300 rounded-xl text-sm font-medium hover:bg-brand-50 hover:border-brand-300">
-                {d === 30 ? '1 mes' : `${d / 7} sem.`}
-              </button>
-            ))}
-          </div>
-          <button onClick={() => proximoTurno(0)} className="w-full py-2.5 text-sm text-brand-700 hover:bg-brand-50 rounded-xl">Elegir otra fecha…</button>
+          <DarTurnoRapido patient={p} dentistId={appt.dentistId} grande />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setDocs('INDICACIONES')} className="flex items-center justify-center gap-2 py-3.5 border border-gray-300 rounded-xl text-sm font-medium hover:bg-gray-50">

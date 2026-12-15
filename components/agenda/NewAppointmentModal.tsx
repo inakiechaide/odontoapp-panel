@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { addMinutes, parseISO, format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import api from '@/lib/api'
+import { ChipsFecha } from './TurnoRapido'
 import { useUIStore } from '@/stores/ui.store'
 import { useCreateAppointment, useSlots, useAgenda } from '@/hooks/useAppointments'
 import { useCreatePatient } from '@/hooks/useData'
@@ -58,7 +59,7 @@ export function NewAppointmentModal() {
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(prefillPatient)
   const [newPatientDefaults, setNewPatientDefaults] = useState<any>({})
   const [dentistId, setDentistId] = useState('')
-  const [fecha, setFecha] = useState(prefill.fecha || ymd(new Date()))
+  const [fecha, setFecha] = useState(md?.prefillFecha || prefill.fecha || ymd(new Date()))
   const [hora, setHora] = useState(prefill.hora)
   const [duracionMin, setDuracionMin] = useState(30)
   const [tipoTratamiento, setTipoTratamiento] = useState('')
@@ -257,6 +258,7 @@ export function NewAppointmentModal() {
                 </select>
               </div>
 
+              <ChipsFecha value={fecha} onPick={setFecha} />
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1.5"><Calendar className="w-4 h-4 text-gray-400" /> Fecha</label>
