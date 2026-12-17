@@ -588,18 +588,20 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
               Borrar
             </button>
           </div>
-          <div className={cn(compacto ? 'flex gap-1.5 overflow-x-auto pb-1' : 'flex gap-1.5 overflow-x-auto pb-1 sm:block sm:space-y-2 sm:overflow-visible sm:pb-0')}>
+          <div className="space-y-2">
             {cats.map((cat) => (
-              <div key={cat} className={cn(compacto ? 'contents' : 'contents sm:flex sm:flex-wrap sm:items-center sm:gap-1.5')}>
-                {!compacto && <span className="hidden sm:inline w-28 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{cat}</span>}
-                {PRESTACIONES.filter((p) => p.cat === cat).map((p) => (
-                  <button key={p.id} type="button" onClick={() => { setPresId(p.id); setBorrar(false) }} title={p.label}
-                    className={cn('flex-shrink-0 flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-lg border text-xs whitespace-nowrap transition-colors',
-                      presId === p.id && !borrar ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400')}>
-                    <span className="bg-white rounded p-px"><LegendIcon p={p} /></span>
-                    {p.label}
-                  </button>
-                ))}
+              <div key={cat}>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-1">{cat}</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1">
+                  {PRESTACIONES.filter((p) => p.cat === cat).map((p) => (
+                    <button key={p.id} type="button" onClick={() => { setPresId(p.id); setBorrar(false) }} title={p.label}
+                      className={cn('flex items-center gap-1.5 px-1.5 py-1 rounded-md border text-left text-xs leading-tight transition-colors',
+                        presId === p.id && !borrar ? 'border-gray-900 bg-gray-900 text-white' : 'border-transparent text-gray-700 hover:bg-gray-100')}>
+                      <span className="bg-white rounded p-px flex-shrink-0"><LegendIcon p={p} /></span>
+                      <span>{p.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
@@ -655,7 +657,7 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
       </div>
 
       {/* Leyenda */}
-      <details className="bg-white rounded-xl border border-gray-200 p-3" open={!compacto}>
+      {readOnly && <details className="bg-white rounded-xl border border-gray-200 p-3" open={!compacto}>
         <summary className="text-xs font-semibold text-gray-500 uppercase mb-2 cursor-pointer">Referencias</summary>
         <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 text-xs text-gray-600">
           {PRESTACIONES.map((p) => (
@@ -665,7 +667,7 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
             </span>
           ))}
         </div>
-      </details>
+      </details>}
     </div>
   )
 }
