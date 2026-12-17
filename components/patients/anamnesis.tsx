@@ -301,3 +301,62 @@ export function AnamnesisTab({ patientId, alergiasFicha, telefono, nombre }: {
     </div>
   )
 }
+
+// Resumen de la anamnesis para ver de un vistazo (atención y Resumen de la ficha)
+export function AnamnesisResumen({ patientId, alergiasFicha, compacto = false }: { patientId: string; alergiasFicha?: string[]; compacto?: boolean }) {
+  const { data, isLoading } = useAnamnesis(patientId)
+  const v = data?.vigente
+  const d = v?.data
+  const alertas = alertasDe(d, alergiasFicha)
+  const otros = ANAMNESIS_OTROS.filter((o) => d?.flags?.[o.key]).map((o) => o.label)
+  const textos = ([
+    ['Medicación', d?.medicacion],
+    ['Otras enfermedades', d?.antecedentes],
+    ['Cirugías / internaciones', d?.cirugias],
+    ['Observaciones', d?.observaciones],
+  ] as const).filter(([, t]) => t && String(t).trim())
+  const sinRevisar = v?.origen === 'PACIENTE' && v.revisada === false
+  const href = `/dashboard/pacientes/${patientId}?tab=anamnesis`
+
+  return (
+    <div className="bg-white rounded-2xl border border-gray-200 p-4">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <p className="text-sm font-semibold text-gray-900">Anamnesis</p>
+        <a href={href} target={compacto ? "_blank" : undefined} rel="noreferrer" className="text-xs text-brand-700 hover:underline">{v ? 'Ver / actualizar' : 'Completar'}</a>
+      </div>
+      {isLoading ? <p className="text-sm text-gray-400">Cargando…</p> : !v ? (
+        <p className="text-sm text-red-700">No tiene anamnesis cargada.</p>
+      ) : (
+        <div className="space-y-2.5">
+          {/* En la atención las alertas ya están arriba, en rojo: acá no se repiten */}
+          {!compacto && alertas.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {alertas.map((a) => <span key={a} className="px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-800 text-xs font-medium">{a}</span>)}
+            </div>
+          )}
+          {alertas.length === 0 && <p className="text-sm text-green-700">Sin antecedentes de riesgo ni alergias.</p>}
+          {compacto && alertas.length > 0 && !otros.length && !textos.length && <p className="text-sm text-gray-500">Sin otros antecedentes (las alertas están arriba).</p>}
+          {otros.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {otros.map((o) => <span key={o} className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs">{o}</span>)}
+            </div>
+          )}
+          {textos.length > 0 && (
+            <dl className={cn('grid gap-x-4 gap-y-1.5 text-sm', compacto ? 'grid-cols-1' : 'sm:grid-cols-2')}>
+              {textos.map(([l, t]) => (
+                <div key={l}>
+                  <dt className="text-xs text-gray-500">{l}</dt>
+                  <dd className="text-gray-800 whitespace-pre-wrap">{t}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p className={cn('text-xs', sinRevisar || anamnesisVencida(v) ? 'text-amber-700 font-medium' : 'text-gray-400')}>
+            {sinRevisar ? 'Completada por el paciente, sin revisar · ' : anamnesisVencida(v) ? 'Tiene más de un año · ' : ''}
+            Actualizada {formatDateTime(v.createdAt)}{v.createdByNombre ? ` · ${v.createdByNombre}` : ''}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -15,7 +15,7 @@ import { usePlan, useConsents, useAttachments, useEvolutions, subirArchivo, comp
 import { useUIStore } from '@/stores/ui.store'
 import { ATTENDED_STATUSES, FREE_STATUSES, cn, edad, formatDate, formatDateTime, money, STATUS_COLORS, STATUS_LABELS, waLink } from '@/lib/utils'
 import { PatientForm } from '@/components/patients/PatientForm'
-import { AnamnesisTab, AlertBanner, alertasDe, anamnesisVencida, useAnamnesis } from '@/components/patients/anamnesis'
+import { AnamnesisTab, AnamnesisResumen, AlertBanner, alertasDe, anamnesisVencida, useAnamnesis } from '@/components/patients/anamnesis'
 import { CuentaTab } from '@/components/patients/CuentaTab'
 import { OdontogramaTab } from '@/components/patients/OdontogramaTab'
 import { PlanTratamiento, piezasDe } from '@/components/clinical/PlanTratamiento'
@@ -275,6 +275,8 @@ function Resumen({ patient: p, appts, irA, darTurno, anam, fotosIniciales }: {
           </ul>
         )}
       </div>
+
+      <div className="lg:col-span-2"><AnamnesisResumen patientId={p.id} alergiasFicha={p.alergias} /></div>
 
       <button onClick={() => irA('clinica')} className="text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-brand-300">
         <div className="flex items-center justify-between mb-2">

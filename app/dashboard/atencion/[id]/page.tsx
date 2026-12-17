@@ -17,7 +17,7 @@ import { useUIStore } from '@/stores/ui.store'
 import { usePatient } from '@/hooks/useData'
 import { useObrasSociales } from '@/hooks/useCatalog'
 import { usePlan, useEvolutions, useRefreshPatient, subirArchivo, comprimirImagen, type PlanItem } from '@/hooks/useClinical'
-import { alertasDe, anamnesisVencida, useAnamnesis } from '@/components/patients/anamnesis'
+import { AnamnesisResumen, alertasDe, anamnesisVencida, useAnamnesis } from '@/components/patients/anamnesis'
 import { OdontogramaTab } from '@/components/patients/OdontogramaTab'
 import { PlanTratamiento, piezasDe } from '@/components/clinical/PlanTratamiento'
 import { CAT_EVOLUCION } from '@/components/clinical/HistoriaClinica'
@@ -284,6 +284,7 @@ export default function AtencionPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-4 items-start">
         {/* ── Izquierda: boca y plan ── */}
         <div className="space-y-4 min-w-0">
+          <AnamnesisResumen patientId={patientId} alergiasFicha={p?.alergias} compacto />
           {patient && <PlanTratamiento patient={patient} modo="atencion" hoy={hoy} onToggleHoy={toggleHoy} />}
           <ArchivosPaciente patientId={patientId} />
           {ultimas.length > 0 && (
