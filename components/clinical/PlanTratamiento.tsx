@@ -130,6 +130,7 @@ export function PlanTratamiento({ patient, modo = 'ficha', hoy, onToggleHoy, pue
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="font-medium text-gray-900 text-sm">{i.nombre}</p>
             {piezasDe(i) && <span className="text-xs font-semibold text-brand-700 bg-brand-50 px-1.5 py-0.5 rounded">{piezasDe(i)}</span>}
+            {modo === 'ficha' && !i.presupuestos.some((b) => b.estado !== 'RECHAZADO') && i.status === 'PENDIENTE' && <span className="text-[11px] px-1.5 py-0.5 rounded-full border border-gray-200 text-gray-500">sin presupuestar</span>}
             {i.status !== 'PENDIENTE' && <span className={cn('text-[11px] px-1.5 py-0.5 rounded-full border', STATUS[i.status]?.cls)}>{STATUS[i.status]?.label}</span>}
             {(i.sesionesTotal ?? 1) > 1 && <span className="text-[11px] text-gray-500">sesión {i.sesionesCompletadas}/{i.sesionesTotal}</span>}
           </div>
@@ -138,9 +139,9 @@ export function PlanTratamiento({ patient, modo = 'ficha', hoy, onToggleHoy, pue
               ? <button onClick={() => cambiarPrecio(i)} className="hover:text-brand-700 underline-offset-2 hover:underline">{i.precio != null ? money(i.precio) : 'sin precio'}</button>
               : <span>{i.precio != null ? money(i.precio) : ''}</span>}
             {i.presupuestos.map((b) => (
-              <span key={b.id} className={cn(b.estado === 'ACEPTADO' ? 'text-green-700' : 'text-gray-500')}>
-                Presup. N° {b.numero} {b.estado === 'ACEPTADO' ? '✓' : b.estado === 'RECHAZADO' ? '(rechazado)' : '(pendiente)'}
-              </span>
+              <a key={b.id} href="#presupuestos-y-pagos" className={cn('hover:underline', b.estado === 'ACEPTADO' ? 'text-green-700' : 'text-gray-500')}>
+                Presup. N° {b.numero} {b.estado === 'ACEPTADO' ? '✓ aceptado' : b.estado === 'RECHAZADO' ? '(rechazado)' : '(pendiente)'}
+              </a>
             ))}
             {i.requiereConsentimiento && (
               consentOk

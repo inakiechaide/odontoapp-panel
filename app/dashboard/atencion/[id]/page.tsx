@@ -255,7 +255,7 @@ export default function AtencionPage() {
       {/* 1. Odontograma y plan */}
       <section className="space-y-3">
         <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wide">1 · Odontograma y plan</h2>
-        <details className="bg-white rounded-xl border border-gray-200 p-3 group" open={!(plan ?? []).some((i) => i.abierto)}>
+        <details className="bg-white rounded-xl border border-gray-200 p-3 group" open>
           <summary className="cursor-pointer text-sm font-medium text-gray-700">Odontograma <span className="text-gray-400 font-normal">(marcá en azul lo que hay que hacer y guardá)</span></summary>
           <div className="mt-3"><OdontogramaTab patientId={patientId} onDirtyChange={setOdoDirty} /></div>
         </details>

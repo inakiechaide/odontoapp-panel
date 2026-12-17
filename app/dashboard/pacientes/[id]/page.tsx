@@ -200,6 +200,10 @@ export default function PatientDetailPage() {
         <div className="space-y-4">
           <OdontogramaTab patientId={id} onDirtyChange={onDirtyChange} readOnly={esRecepcion} />
           <PlanTratamiento patient={p} puedeEditar={!esRecepcion} />
+          <section id="presupuestos-y-pagos" className="scroll-mt-4 space-y-2">
+            <h3 className="font-semibold text-gray-900">Presupuestos y pagos</h3>
+            <CuentaTab patientId={id} />
+          </section>
         </div>
       )}
       {tab === 'historia' && <HistoriaClinica patient={p} />}

@@ -112,6 +112,7 @@ export function BudgetEditor({
       else await api.post(`/patients/${patientId}/budgets`, payload)
       toast.success('Presupuesto guardado')
       qc.invalidateQueries({ queryKey: ['patient-budgets', patientId] })
+      qc.invalidateQueries({ queryKey: ['patient-plan', patientId] })
       onClose()
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'No se pudo guardar')
@@ -263,6 +264,7 @@ export function CuentaTab({ patientId }: { patientId: string }) {
 
   const refrescar = () => {
     qc.invalidateQueries({ queryKey: ['patient-budgets', patientId] })
+      qc.invalidateQueries({ queryKey: ['patient-plan', patientId] })
     qc.invalidateQueries({ queryKey: ['patient-account', patientId] })
     qc.invalidateQueries({ queryKey: ['patients', patientId] })
   }
