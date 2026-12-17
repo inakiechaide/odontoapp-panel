@@ -92,6 +92,9 @@ function presDe(tipo?: string): { p?: Prestacion; grado?: number } {
 // ── Numeración FDI ────────────────────────────────────────────────
 const FILA_SUP = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28]
 const FILA_INF = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38]
+// Temporarios alineados debajo de sus permanentes (55 bajo 15 … 65 bajo 25)
+const FILA_TSUP = [0, 0, 0, 55, 54, 53, 52, 51, 61, 62, 63, 64, 65, 0, 0, 0]
+const FILA_TINF = [0, 0, 0, 85, 84, 83, 82, 81, 71, 72, 73, 74, 75, 0, 0, 0]
 
 function zoneToCara(zone: string, diente: number): Cara {
   const q = Math.floor(diente / 10)
@@ -108,10 +111,77 @@ function zoneToCara(zone: string, diente: number): Cara {
 const key = (d: number, c: Cara) => `${d}-${c}`
 
 // Geometría del layout
-const TW = 40, GAP = 10, MID = 20, MARGIN = 12, APICE = 22, NUM = 14
+const TW = 40, GAP = 10, MID = 20, MARGIN = 12, NUM = 16, SIL = 54, SEP = 4
 const stepX = (i: number) => MARGIN + i * (TW + GAP) + (i >= 8 ? MID : 0)
 const rowWidth = MARGIN * 2 + 16 * TW + 15 * GAP + MID
-const rowHeight = APICE + TW + NUM + 6
+const rowHeight = NUM + SIL + SEP + TW + 4
+// Posición vertical del cuadro de caras dentro de la fila
+const sqTop = (apiceArriba: boolean) => (apiceArriba ? NUM + SIL + SEP : 2)
+
+const CARA_NOMBRE: Record<string, string> = { O: 'oclusal/incisal', V: 'vestibular', L: 'lingual/palatino', M: 'mesial', D: 'distal' }
+
+// ── Silueta anatómica (corona + raíces). Coordenadas "superior": ápice arriba (y=0), borde oclusal abajo (y=SIL)
+type Sil = { crown: string; roots: string[]; canals: string[]; apex: [number, number]; furca?: [number, number]; neck: number; edge: number; crownW: number }
+const silCache = new Map<number, Sil>()
+function silueta(diente: number): Sil {
+  const hit = silCache.get(diente)
+  if (hit) return hit
+  const q = Math.floor(diente / 10), n = diente % 10
+  const temp = q >= 5
+  const sup = q === 1 || q === 2 || q === 5 || q === 6
+  const tipo = temp ? (n <= 2 ? 'inc' : n === 3 ? 'can' : 'mol') : (n <= 2 ? 'inc' : n === 3 ? 'can' : n <= 5 ? 'pre' : 'mol')
+  const k = temp ? 0.86 : 1
+  const cx = TW / 2
+  const crownW = (tipo === 'mol' ? 34 : tipo === 'pre' ? 27 : tipo === 'can' ? 25 : n === 1 && sup ? 28 : 23) * k
+  const crownH = (tipo === 'inc' || tipo === 'can' ? 24 : 20) * k
+  const edge = SIL - 1
+  const neck = edge - crownH
+  const x0 = cx - crownW / 2, x1 = cx + crownW / 2
+  // Corona: incisivos con borde recto, caninos en punta, premolares/molares con cúspides
+  let occl: string
+  if (tipo === 'inc') occl = `L ${x0 + 2} ${edge} L ${x1 - 2} ${edge}`
+  else if (tipo === 'can') occl = `Q ${x0 + 3} ${edge - 2} ${cx} ${edge + 0.5} Q ${x1 - 3} ${edge - 2} ${x1 - 1} ${edge - 5}`
+  else {
+    // Cúspides suaves: picos levemente salientes y surcos poco marcados
+    const c = tipo === 'mol' ? 3 : 2
+    const w = (crownW - 2) / c
+    occl = `Q ${x0 + 0.5} ${edge - 1.5} ${x0 + 1} ${edge - 1.5}`
+    for (let i = 0; i < c; i++) {
+      const a = x0 + 1 + i * w
+      occl += ` Q ${a + w / 2} ${edge + 2.2} ${a + w} ${edge - (i === c - 1 ? 1.5 : 2.2)}`
+    }
+  }
+  const crown = `M ${x0 + 1.5} ${neck} C ${x0 - 1.5} ${neck + crownH * 0.45} ${x0 - 0.5} ${edge - 6} ${x0 + (tipo === 'can' ? 1 : 0.5)} ${edge - 5} ${occl} C ${x1 + 0.5} ${edge - 6} ${x1 + 1.5} ${neck + crownH * 0.45} ${x1 - 1.5} ${neck} Z`
+  // Raíces
+  const rootTop = 2 + (temp ? 6 : 0)
+  const nr = tipo === 'mol' ? (sup && !temp ? 3 : 2) : tipo === 'pre' && sup && n === 4 ? 2 : 1
+  const nw = crownW - 3
+  const roots: string[] = [], canals: string[] = []
+  let apex: [number, number] = [cx, rootTop]
+  let furca: [number, number] | undefined
+  if (nr === 1) {
+    const w = nw / 2
+    roots.push(`M ${cx - w} ${neck + 0.5} C ${cx - w * 0.9} ${neck - 14} ${cx - 3} ${rootTop + 6} ${cx} ${rootTop} C ${cx + 3} ${rootTop + 6} ${cx + w * 0.9} ${neck - 14} ${cx + w} ${neck + 0.5} Z`)
+    canals.push(`M ${cx} ${neck - 2} L ${cx} ${rootTop + 4}`)
+  } else {
+    const fy = neck - (tipo === 'mol' ? 10 : 14)
+    furca = [cx, fy]
+    const spread = tipo === 'mol' ? 6 : 3
+    const lx = cx - nw / 2, rx = cx + nw / 2
+    const aL: [number, number] = [cx - nw / 4 - spread / 2, rootTop + 1], aR: [number, number] = [cx + nw / 4 + spread / 2, rootTop + 1]
+    roots.push(`M ${lx} ${neck + 0.5} C ${lx - 1} ${neck - 10} ${aL[0] - 3} ${aL[1] + 8} ${aL[0]} ${aL[1]} C ${aL[0] + 3} ${aL[1] + 8} ${cx - 1.5} ${fy - 6} ${cx} ${fy} L ${cx} ${neck + 0.5} Z`)
+    roots.push(`M ${rx} ${neck + 0.5} C ${rx + 1} ${neck - 10} ${aR[0] + 3} ${aR[1] + 8} ${aR[0]} ${aR[1]} C ${aR[0] - 3} ${aR[1] + 8} ${cx + 1.5} ${fy - 6} ${cx} ${fy} L ${cx} ${neck + 0.5} Z`)
+    canals.push(`M ${cx - nw / 4} ${neck - 2} L ${aL[0] + 0.5} ${aL[1] + 4}`, `M ${cx + nw / 4} ${neck - 2} L ${aR[0] - 0.5} ${aR[1] + 4}`)
+    if (nr === 3) {
+      roots.unshift(`M ${cx - 4} ${fy + 2} C ${cx - 4} ${fy - 10} ${cx - 1.5} ${rootTop + 7} ${cx} ${rootTop + 3} C ${cx + 1.5} ${rootTop + 7} ${cx + 4} ${fy - 10} ${cx + 4} ${fy + 2} Z`)
+      canals.push(`M ${cx} ${fy} L ${cx} ${rootTop + 7}`)
+    }
+    apex = [cx, rootTop + 1]
+  }
+  const s = { crown, roots, canals, apex, furca, neck, edge, crownW }
+  silCache.set(diente, s)
+  return s
+}
 
 // ── Un diente (grupo SVG) ─────────────────────────────────────────
 function ToothSVG({
@@ -124,16 +194,19 @@ function ToothSVG({
   onZone: (cara: Cara) => void
   readOnly: boolean
 }) {
-  const ty = apiceArriba ? APICE : NUM             // top del cuadrito
-  const ay = apiceArriba ? APICE / 2 + 2 : ty + TW + APICE / 2 - 2  // centro zona ápice
-  const numY = apiceArriba ? ty + TW + 11 : 11
+  const ty = sqTop(apiceArriba)
+  const silTop = apiceArriba ? NUM : ty + TW + SEP
+  const numY = apiceArriba ? 11 : silTop + SIL + 13
+  const sil = silueta(diente)
 
   const piezaTodo = marks[key(diente, 'TODO')]
   const piezaPres = presDe(piezaTodo?.tipo).p
+  const r = piezaPres?.render
+  const tieneMarcas = Object.keys(marks).some((k) => k.startsWith(`${diente}-`))
 
   // Color de fill de una cara (contempla pieza completa rellena)
   const fillCara = (cara: Cara): string => {
-    if (piezaPres?.render === 'pieza_fill') return COLORS[piezaPres.color]
+    if (r === 'pieza_fill') return COLORS[piezaPres!.color]
     const m = marks[key(diente, cara)]
     if (!m) return '#ffffff'
     const p = presDe(m.tipo).p
@@ -141,118 +214,144 @@ function ToothSVG({
     if (p.render === 'cara_fill' || p.render === 'cara_dual' || p.render === 'oclusal_fill') return COLORS[p.color]
     return '#ffffff'
   }
-  const strokeCara = (cara: Cara): string => {
+  const caraDual = (cara: Cara) => {
     const m = marks[key(diente, cara)]
     const p = m && presDe(m.tipo).p
-    if (p?.render === 'cara_dual' && p.color2) return COLORS[p.color2]
-    return '#cbd5e1'
-  }
-  const strokeWCara = (cara: Cara): number => {
-    const m = marks[key(diente, cara)]
-    const p = m && presDe(m.tipo).p
-    return p?.render === 'cara_dual' ? 2 : 0.8
+    return p?.render === 'cara_dual' && p.color2 ? COLORS[p.color2] : null
   }
 
   const zones = [
-    { id: 'top', cara: zoneToCara('top', diente), points: `0,0 ${TW},0 ${TW / 2},${TW / 2}` },
-    { id: 'right', cara: zoneToCara('right', diente), points: `${TW},0 ${TW},${TW} ${TW / 2},${TW / 2}` },
-    { id: 'bottom', cara: zoneToCara('bottom', diente), points: `0,${TW} ${TW},${TW} ${TW / 2},${TW / 2}` },
-    { id: 'left', cara: zoneToCara('left', diente), points: `0,0 0,${TW} ${TW / 2},${TW / 2}` },
+    { id: 'top', cara: zoneToCara('top', diente), points: `0,0 ${TW},0 ${TW * 0.72},${TW * 0.28} ${TW * 0.28},${TW * 0.28}` },
+    { id: 'right', cara: zoneToCara('right', diente), points: `${TW},0 ${TW},${TW} ${TW * 0.72},${TW * 0.72} ${TW * 0.72},${TW * 0.28}` },
+    { id: 'bottom', cara: zoneToCara('bottom', diente), points: `0,${TW} ${TW},${TW} ${TW * 0.72},${TW * 0.72} ${TW * 0.28},${TW * 0.72}` },
+    { id: 'left', cara: zoneToCara('left', diente), points: `0,0 0,${TW} ${TW * 0.28},${TW * 0.72} ${TW * 0.28},${TW * 0.28}` },
   ]
+  // En el maxilar superior vestibular va arriba; en el inferior, abajo
+  if (!apiceArriba) { zones[0].cara = zoneToCara('bottom', diente); zones[2].cara = zoneToCara('top', diente) }
   const cx = TW / 2, cy = TW / 2
   const col = piezaPres ? COLORS[piezaPres.color] : '#000'
   const col2 = piezaPres?.color2 ? COLORS[piezaPres.color2] : col
   const handle = (c: Cara) => { if (!readOnly) onZone(c) }
+  const ptr = { cursor: readOnly ? 'default' : 'pointer' }
+
+  // Conducto (TC) marcado en alguna cara → se ve en la raíz
+  const tc = (['O', 'V', 'L', 'M', 'D'] as Cara[]).map((c) => marks[key(diente, c)]).find((m) => m && presDe(m.tipo).p?.render === 'tc')
+  const tcColor = tc ? COLORS[presDe(tc.tipo).p!.color] : null
+  const ap = marks[key(diente, 'APICE')]
+  const apP = ap && presDe(ap.tipo).p
+  const fu = marks[key(diente, 'FURCA')]
+  const fuInfo = fu && presDe(fu.tipo)
+  const mg = marks[key(diente, 'MARGEN')]
+  const mgP = mg && presDe(mg.tipo).p
+
+  const ausente = r === 'x'
+  const implante = piezaPres?.id === 'implante'
+  const resto = piezaPres?.id === 'resto_radicular'
+  const base = '#94a3b8'
 
   return (
     <g transform={`translate(${x},0)`}>
       {/* Número */}
-      <text x={cx} y={numY} textAnchor="middle" fontSize={10} fontWeight={600} fill="#64748b">{diente}</text>
+      <text x={cx} y={numY} textAnchor="middle" fontSize={11} fontWeight={tieneMarcas ? 800 : 600} fill={tieneMarcas ? '#0f172a' : '#64748b'}
+        style={{ fontVariantNumeric: 'tabular-nums' }}>{diente}</text>
 
-      {/* Cuadrito de caras */}
+      {/* Silueta anatómica */}
+      <g transform={apiceArriba ? `translate(0,${silTop})` : `translate(0,${silTop + SIL}) scale(1,-1)`}
+        onClick={() => handle('TODO')} style={ptr} opacity={ausente ? 0.28 : 1}>
+        <title>{`Pieza ${diente}`}</title>
+        <rect x={0} y={0} width={TW} height={SIL} fill="transparent" />
+        {implante ? (
+          <g>
+            <path d={`M ${cx - 5} ${sil.neck} L ${cx - 4} ${6} Q ${cx} ${2} ${cx + 4} ${6} L ${cx + 5} ${sil.neck} Z`} fill="#e2e8f0" stroke={col} strokeWidth={1.4} />
+            {Array.from({ length: 6 }).map((_, i) => <line key={i} x1={cx - 5} x2={cx + 5} y1={10 + i * ((sil.neck - 12) / 6)} y2={12 + i * ((sil.neck - 12) / 6)} stroke={col} strokeWidth={1} />)}
+          </g>
+        ) : (
+          sil.roots.map((d, i) => <path key={i} d={d} fill={resto ? `${col}22` : '#fff'} stroke={resto ? col : base} strokeWidth={resto ? 1.6 : 1.1} strokeLinejoin="round" />)
+        )}
+        {tcColor && !implante && sil.canals.map((d, i) => <path key={i} d={d} stroke={tcColor} strokeWidth={2.4} strokeLinecap="round" fill="none" />)}
+        {!resto && (
+          <path d={sil.crown} strokeLinejoin="round"
+            fill={r === 'circulo' || r === 'doble_circulo' ? `${col}26` : implante ? `${col}14` : '#fff'}
+            stroke={r === 'circulo' ? col : r === 'doble_circulo' ? col2 : implante ? col : base}
+            strokeWidth={r === 'circulo' || r === 'doble_circulo' || implante ? 2 : 1.1} />
+        )}
+        {resto && <path d={sil.crown} fill="none" stroke={base} strokeWidth={0.8} strokeDasharray="2 2" />}
+        {r === 'incisal' && <line x1={cx - sil.crownW / 2 + 2} x2={cx + sil.crownW / 2 - 2} y1={sil.edge - 1} y2={sil.edge - 1} stroke={col} strokeWidth={3} strokeLinecap="round" />}
+        {r === 'doble_linea' && (
+          <g stroke={col} strokeWidth={2.2}>
+            <line x1={2} x2={TW - 2} y1={sil.neck - 6} y2={sil.neck - 6} /><line x1={2} x2={TW - 2} y1={sil.neck - 1} y2={sil.neck - 1} />
+          </g>
+        )}
+        {mgP && <path d={`M ${cx - sil.crownW / 2 - 1} ${sil.neck + 3} Q ${cx} ${sil.neck - 5} ${cx + sil.crownW / 2 + 1} ${sil.neck + 3}`} fill="none" stroke={COLORS[mgP.color]} strokeWidth={2} />}
+        {apP?.render === 'punto' && <circle cx={sil.apex[0]} cy={sil.apex[1] + 2} r={4} fill={COLORS[apP.color]} stroke="#fff" strokeWidth={1} />}
+        {apP?.render === 'cuadrito' && <rect x={cx - 4} y={(sil.neck + sil.edge) / 2 - 4} width={8} height={8} rx={1} fill="#fff" stroke={COLORS[apP.color]} strokeWidth={1.8} />}
+        {fuInfo?.p?.render === 'triangulo' && (() => {
+          const [fx, fy] = sil.furca ?? [cx, sil.neck - 8]
+          const g = fuInfo.grado ?? 3, c = COLORS[fuInfo.p!.color]
+          return <polygon points={`${fx - 5},${fy - 7} ${fx + 5},${fy - 7} ${fx},${fy + 1}`} fill={g >= 2 ? c : '#fff'} stroke={c} strokeWidth={1.5} opacity={g === 2 ? 0.6 : 1} />
+        })()}
+      </g>
+      {ausente && (
+        <g stroke={col} strokeWidth={2.6} strokeLinecap="round" pointerEvents="none">
+          <line x1={5} y1={silTop + 4} x2={TW - 5} y2={silTop + SIL - 4} /><line x1={TW - 5} y1={silTop + 4} x2={5} y2={silTop + SIL - 4} />
+        </g>
+      )}
+
+      {/* Cuadro de caras */}
       <g transform={`translate(0,${ty})`}>
-        {zones.map((z) => (
-          <polygon key={z.id} points={z.points} fill={fillCara(z.cara)}
-            stroke={strokeCara(z.cara)} strokeWidth={strokeWCara(z.cara)}
-            onClick={() => handle(z.cara)} style={{ cursor: readOnly ? 'default' : 'pointer' }} />
-        ))}
-        <rect x={12} y={12} width={16} height={16} fill={fillCara('O')}
-          stroke={strokeCara('O')} strokeWidth={strokeWCara('O')}
-          onClick={() => handle('O')} style={{ cursor: readOnly ? 'default' : 'pointer' }} />
+        {zones.map((z) => {
+          const dual = caraDual(z.cara)
+          return (
+            <polygon key={z.id} points={z.points} fill={fillCara(z.cara)} stroke={dual ?? '#cbd5e1'} strokeWidth={dual ? 2 : 0.9}
+              strokeLinejoin="round" onClick={() => handle(z.cara)} style={ptr} className={readOnly ? '' : 'hover:opacity-80'}>
+              <title>{`${diente} · ${CARA_NOMBRE[z.cara] ?? z.cara}`}</title>
+            </polygon>
+          )
+        })}
+        <rect x={TW * 0.28} y={TW * 0.28} width={TW * 0.44} height={TW * 0.44} fill={fillCara('O')}
+          stroke={caraDual('O') ?? '#cbd5e1'} strokeWidth={caraDual('O') ? 2 : 0.9}
+          onClick={() => handle('O')} style={ptr} className={readOnly ? '' : 'hover:opacity-80'}>
+          <title>{`${diente} · ${CARA_NOMBRE.O}`}</title>
+        </rect>
+        <rect x={0} y={0} width={TW} height={TW} rx={3} fill="none" stroke={base} strokeWidth={1.3} pointerEvents="none" />
 
-        {/* Texto TC en caras con conducto */}
+        {/* TC en la cara marcada */}
         {(['O', 'V', 'L', 'M', 'D'] as Cara[]).map((c) => {
           const m = marks[key(diente, c)]
           if (!m || presDe(m.tipo).p?.render !== 'tc') return null
-          const pos: Record<string, [number, number]> = { O: [cx, cy + 2], V: [cx, 8], L: [cx, TW - 4], M: [6, cy + 2], D: [TW - 12, cy + 2] }
-          const [px, py] = pos[c] ?? [cx, cy]
-          return <text key={c} x={px} y={py} textAnchor="middle" fontSize={8} fontWeight={700} fill={COLORS[presDe(m.tipo).p!.color]} pointerEvents="none">TC</text>
+          const z = zones.find((zz) => zz.cara === c)
+          const pos: Record<string, [number, number]> = { center: [cx, cy + 3], top: [cx, 9], bottom: [cx, TW - 3], left: [6, cy + 3], right: [TW - 6, cy + 3] }
+          const [px, py] = c === 'O' ? pos.center : pos[z?.id ?? 'center']
+          return <text key={c} x={px} y={py} textAnchor="middle" fontSize={8} fontWeight={800} fill={COLORS[presDe(m.tipo).p!.color]} pointerEvents="none">TC</text>
         })}
 
-        {/* Símbolo de pieza completa */}
-        {piezaPres?.render === 'x' && (
+        {/* Símbolos de pieza completa (convención de la ficha) */}
+        {r === 'x' && (
           <g stroke={col} strokeWidth={3} strokeLinecap="round" pointerEvents="none">
-            <line x1={4} y1={4} x2={TW - 4} y2={TW - 4} /><line x1={TW - 4} y1={4} x2={4} y2={TW - 4} />
+            <line x1={5} y1={5} x2={TW - 5} y2={TW - 5} /><line x1={TW - 5} y1={5} x2={5} y2={TW - 5} />
           </g>
         )}
-        {piezaPres?.render === 'circulo' && (
-          <circle cx={cx} cy={cy} r={TW / 2 - 1} fill="none" stroke={col} strokeWidth={2.5} pointerEvents="none" />
-        )}
-        {piezaPres?.render === 'doble_circulo' && (
+        {r === 'circulo' && <circle cx={cx} cy={cy} r={TW / 2 - 1.5} fill="none" stroke={col} strokeWidth={2.4} pointerEvents="none" />}
+        {r === 'doble_circulo' && (
           <g fill="none" pointerEvents="none">
-            <circle cx={cx} cy={cy} r={TW / 2 - 4} stroke={col} strokeWidth={2.2} />
-            <circle cx={cx} cy={cy} r={TW / 2 - 1} stroke={col2} strokeWidth={2.2} />
+            <circle cx={cx} cy={cy} r={TW / 2 - 5} stroke={col} strokeWidth={2.2} />
+            <circle cx={cx} cy={cy} r={TW / 2 - 1.5} stroke={col2} strokeWidth={2.2} />
           </g>
         )}
-        {piezaPres?.render === 'incisal' && (
-          <line x1={2} y1={2} x2={TW - 2} y2={2} stroke={col} strokeWidth={4} strokeLinecap="round" pointerEvents="none" />
-        )}
-        {piezaPres?.render === 'doble_linea' && (
+        {r === 'incisal' && <line x1={3} y1={apiceArriba ? TW - 2 : 2} x2={TW - 3} y2={apiceArriba ? TW - 2 : 2} stroke={col} strokeWidth={4} strokeLinecap="round" pointerEvents="none" />}
+        {r === 'doble_linea' && (
           <g stroke={col} strokeWidth={2.4} pointerEvents="none">
             <line x1={0} y1={cy - 4} x2={TW} y2={cy - 4} /><line x1={0} y1={cy + 4} x2={TW} y2={cy + 4} />
           </g>
         )}
-        {piezaPres?.render === 'erupcionar' && (
+        {r === 'erupcionar' && (
           <g stroke={col} strokeWidth={2.4} fill="none" strokeLinecap="round" pointerEvents="none">
-            <line x1={cx - 6} y1={apiceArriba ? TW - 2 : 2} x2={cx - 6} y2={cy} /><line x1={cx + 6} y1={apiceArriba ? TW - 2 : 2} x2={cx + 6} y2={cy} />
-            <path d={`M ${cx - 9} ${cy - 3} L ${cx - 6} ${cy} L ${cx - 3} ${cy - 3}`} />
-            <path d={`M ${cx + 3} ${cy - 3} L ${cx + 6} ${cy} L ${cx + 9} ${cy - 3}`} />
+            <line x1={cx - 6} y1={apiceArriba ? TW - 3 : 3} x2={cx - 6} y2={cy} /><line x1={cx + 6} y1={apiceArriba ? TW - 3 : 3} x2={cx + 6} y2={cy} />
+            <path d={apiceArriba ? `M ${cx - 9} ${cy + 3} L ${cx - 6} ${cy} L ${cx - 3} ${cy + 3}` : `M ${cx - 9} ${cy - 3} L ${cx - 6} ${cy} L ${cx - 3} ${cy - 3}`} />
+            <path d={apiceArriba ? `M ${cx + 3} ${cy + 3} L ${cx + 6} ${cy} L ${cx + 9} ${cy + 3}` : `M ${cx + 3} ${cy - 3} L ${cx + 6} ${cy} L ${cx + 9} ${cy - 3}`} />
           </g>
         )}
-        {piezaPres?.render === 'margen_line' && (
-          <path d={`M 0 ${TW - 3} Q ${cx / 2} ${TW - 9}, ${cx} ${TW - 3} T ${TW} ${TW - 3}`} fill="none" stroke={col} strokeWidth={2} pointerEvents="none" />
-        )}
-
-        {/* Margen gingival como símbolo propio (slot MARGEN) */}
-        {(() => {
-          const m = marks[key(diente, 'MARGEN')]
-          const p = m && presDe(m.tipo).p
-          if (p?.render !== 'margen_line') return null
-          return <path d={`M 0 ${TW - 3} Q ${cx / 2} ${TW - 9}, ${cx} ${TW - 3} T ${TW} ${TW - 3}`} fill="none" stroke={COLORS[p.color]} strokeWidth={2} pointerEvents="none" />
-        })()}
       </g>
-
-      {/* Zona ápice: fístula / periapical (punto), ortodoncia (cuadrito), furca (triángulo) */}
-      {(() => {
-        const out: JSX.Element[] = []
-        const ap = marks[key(diente, 'APICE')]
-        const apP = ap && presDe(ap.tipo).p
-        if (apP?.render === 'punto') out.push(<circle key="pt" cx={cx} cy={ay} r={3.5} fill={COLORS[apP.color]} pointerEvents="none" />)
-        if (apP?.render === 'cuadrito') out.push(<rect key="sq" x={cx - 4} y={ay - 4} width={8} height={8} fill="none" stroke={COLORS[apP.color]} strokeWidth={1.6} pointerEvents="none" />)
-        const fu = marks[key(diente, 'FURCA')]
-        const fuInfo = fu && presDe(fu.tipo)
-        if (fuInfo?.p?.render === 'triangulo') {
-          const g = fuInfo.grado ?? 3
-          const c = COLORS[fuInfo.p.color]
-          out.push(
-            <polygon key="fu" points={`${cx - 5},${ay - 4} ${cx + 5},${ay - 4} ${cx},${ay + 5}`}
-              fill={g >= 2 ? c : 'none'} stroke={c} strokeWidth={1.6} pointerEvents="none" opacity={g === 2 ? 0.5 : 1} />,
-          )
-        }
-        return out
-      })()}
-
-      {/* Capa invisible para captar clicks de símbolos de pieza (no bloquea caras: va detrás) */}
     </g>
   )
 }
@@ -370,6 +469,9 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
   const [presId, setPresId] = useState<string>('caries')
   const [gradoFurca, setGradoFurca] = useState<number>(1)
   const [borrar, setBorrar] = useState(false)
+  const [verTemp, setVerTemp] = useState<boolean | null>(null)
+  const hayTemp = value.some((m) => m.diente >= 51)
+  const mostrarTemp = verTemp ?? hayTemp
 
   useEffect(() => {
     const map: Record<string, OdontogramMark> = {}
@@ -407,6 +509,11 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
       return
     }
     if (!pres) return
+    // Tocar la silueta (raíz/corona) con una prestación de caras: sólo el conducto se ubica ahí
+    if (caraClick === 'TODO' && pres.slot === 'cara') {
+      if (pres.render !== 'tc') return
+      caraClick = 'O'
+    }
     const cara = slotCara(pres, caraClick)
     const grupo: Grupo = pres.color === 'rojo' ? 'existente' : 'por_hacer'
     const tipo = pres.grados ? `${pres.id}_${gradoFurca}` : pres.id
@@ -417,7 +524,7 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
   // Conectores entre piezas (INTER: diastema/empaquetamiento ; UNIDA: puente/prótesis)
   function conectores(fila: number[], apiceArriba: boolean) {
     const els: JSX.Element[] = []
-    const baseY = apiceArriba ? NUM + TW / 2 : NUM + TW + 4
+    const baseY = sqTop(apiceArriba) + TW / 2
     for (let i = 0; i < fila.length; i++) {
       const d = fila[i]
       const xi = stepX(i)
@@ -459,23 +566,9 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
       {!readOnly && (
         <div className="bg-white rounded-xl border border-gray-200 p-3 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[pres?.color ?? 'azul'] }} />
-              <select
-                value={presId}
-                onChange={(e) => { setPresId(e.target.value); setBorrar(false) }}
-                className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 min-w-[220px]"
-              >
-                {cats.map((cat) => (
-                  <optgroup key={cat} label={cat}>
-                    {PRESTACIONES.filter((p) => p.cat === cat).map((p) => (
-                      <option key={p.id} value={p.id}>{p.label} · {p.color === 'rojo' ? 'rojo' : 'azul'}</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
-
+            <span className="text-sm text-gray-600">
+              {borrar ? <b className="text-gray-900">Modo borrar: tocá lo que querés quitar</b> : <>Marcando: <b className="text-gray-900">{pres?.label}</b> <span className={pres?.color === 'rojo' ? 'text-red-600' : 'text-blue-600'}>({pres?.color === 'rojo' ? 'existente' : 'a realizar'})</span></>}
+            </span>
             {pres?.grados && (
               <div className="flex items-center gap-1">
                 <span className="text-xs text-gray-500">Grado:</span>
@@ -490,37 +583,73 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
 
             <button
               onClick={() => setBorrar((b) => !b)}
-              className={`px-3 py-1.5 rounded-lg border text-sm font-medium ${borrar ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}
+              className={`ml-auto px-3 py-1.5 rounded-lg border text-sm font-medium ${borrar ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}
             >
               Borrar
             </button>
           </div>
-          <p className={cn('text-xs text-gray-400', compacto && 'hidden')}>
+          <div className={cn(compacto ? 'flex gap-1.5 overflow-x-auto pb-1' : 'flex gap-1.5 overflow-x-auto pb-1 sm:block sm:space-y-2 sm:overflow-visible sm:pb-0')}>
+            {cats.map((cat) => (
+              <div key={cat} className={cn(compacto ? 'contents' : 'contents sm:flex sm:flex-wrap sm:items-center sm:gap-1.5')}>
+                {!compacto && <span className="hidden sm:inline w-28 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{cat}</span>}
+                {PRESTACIONES.filter((p) => p.cat === cat).map((p) => (
+                  <button key={p.id} type="button" onClick={() => { setPresId(p.id); setBorrar(false) }} title={p.label}
+                    className={cn('flex-shrink-0 flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-lg border text-xs whitespace-nowrap transition-colors',
+                      presId === p.id && !borrar ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400')}>
+                    <span className="bg-white rounded p-px"><LegendIcon p={p} /></span>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className={cn('hidden sm:block text-xs text-gray-400', compacto && 'sm:hidden')}>
             Elegí la prestación (el color es automático) y tocá el diente: las de “Caras” se marcan en la cara que tocás; las de pieza, raíz o entre-piezas se aplican con un click en el diente. Para diastema/empaquetamiento/puente, la marca conecta con el diente de la derecha.
           </p>
         </div>
       )}
 
       {/* Arcadas */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 overflow-x-auto">
-        <div style={{ minWidth: rowWidth }} className="space-y-3">
-          <div>
-            <p className="text-xs text-gray-400 mb-1">Superior</p>
-            <svg width={rowWidth} height={rowHeight} viewBox={`0 0 ${rowWidth} ${rowHeight}`}>
-              {FILA_SUP.map((d, i) => (
-                <ToothSVG key={d} diente={d} x={stepX(i)} apiceArriba marks={marks} onZone={(c) => aplicar(d, c)} readOnly={readOnly} />
-              ))}
-              {conectores(FILA_SUP, true)}
-            </svg>
+      <div className="bg-white rounded-xl border border-gray-200 p-3 sm:p-4 overflow-x-auto">
+        <div className="mx-auto" style={{ minWidth: rowWidth, maxWidth: Math.round(rowWidth * 1.35) }}>
+          <div className="flex items-center justify-between text-[11px] font-medium text-gray-400 uppercase tracking-wide px-3 mb-1">
+            <span>Derecha del paciente</span>
+            <button type="button" onClick={() => setVerTemp((v) => !v)}
+              className={cn('normal-case tracking-normal px-2 py-0.5 rounded-full border text-[11px]', mostrarTemp ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-500 hover:bg-gray-50')}>
+              {mostrarTemp ? 'Ocultar temporarios' : 'Ver temporarios'}
+            </button>
+            <span>Izquierda del paciente</span>
           </div>
-          <div>
-            <svg width={rowWidth} height={rowHeight} viewBox={`0 0 ${rowWidth} ${rowHeight}`}>
-              {FILA_INF.map((d, i) => (
-                <ToothSVG key={d} diente={d} x={stepX(i)} apiceArriba={false} marks={marks} onZone={(c) => aplicar(d, c)} readOnly={readOnly} />
-              ))}
-              {conectores(FILA_INF, false)}
-            </svg>
-            <p className="text-xs text-gray-400 mt-1">Inferior</p>
+          <svg viewBox={`0 0 ${rowWidth} ${rowHeight}`} className="block w-full h-auto">
+            <line x1={stepX(8) - MID / 2 - GAP / 2} x2={stepX(8) - MID / 2 - GAP / 2} y1={0} y2={rowHeight} stroke="#e2e8f0" strokeDasharray="3 3" />
+            {FILA_SUP.map((d, i) => (
+              <ToothSVG key={d} diente={d} x={stepX(i)} apiceArriba marks={marks} onZone={(c) => aplicar(d, c)} readOnly={readOnly} />
+            ))}
+            {conectores(FILA_SUP, true)}
+          </svg>
+          {mostrarTemp && (
+            <div className="my-1 py-1 bg-slate-50/70 rounded-lg">
+              <svg viewBox={`0 0 ${rowWidth} ${rowHeight}`} className="block w-full h-auto">
+                <line x1={stepX(8) - MID / 2 - GAP / 2} x2={stepX(8) - MID / 2 - GAP / 2} y1={0} y2={rowHeight} stroke="#e2e8f0" strokeDasharray="3 3" />
+                {FILA_TSUP.map((d, i) => d ? <ToothSVG key={d} diente={d} x={stepX(i)} apiceArriba marks={marks} onZone={(c) => aplicar(d, c)} readOnly={readOnly} /> : null)}
+              </svg>
+              <svg viewBox={`0 0 ${rowWidth} ${rowHeight}`} className="block w-full h-auto">
+                <line x1={stepX(8) - MID / 2 - GAP / 2} x2={stepX(8) - MID / 2 - GAP / 2} y1={0} y2={rowHeight} stroke="#e2e8f0" strokeDasharray="3 3" />
+                {FILA_TINF.map((d, i) => d ? <ToothSVG key={d} diente={d} x={stepX(i)} apiceArriba={false} marks={marks} onZone={(c) => aplicar(d, c)} readOnly={readOnly} /> : null)}
+              </svg>
+            </div>
+          )}
+          <div className="border-t border-dashed border-gray-200 my-1" style={{ width: rowWidth }} />
+          <svg viewBox={`0 0 ${rowWidth} ${rowHeight}`} className="block w-full h-auto">
+            <line x1={stepX(8) - MID / 2 - GAP / 2} x2={stepX(8) - MID / 2 - GAP / 2} y1={0} y2={rowHeight} stroke="#e2e8f0" strokeDasharray="3 3" />
+            {FILA_INF.map((d, i) => (
+              <ToothSVG key={d} diente={d} x={stepX(i)} apiceArriba={false} marks={marks} onZone={(c) => aplicar(d, c)} readOnly={readOnly} />
+            ))}
+            {conectores(FILA_INF, false)}
+          </svg>
+          <div className="flex justify-between text-[11px] font-medium text-gray-400 uppercase tracking-wide px-3 mt-1">
+            <span>Superior arriba · Inferior abajo</span>
+            <span><span className="inline-block w-2 h-2 rounded-full bg-red-600 mr-1" />Existente <span className="inline-block w-2 h-2 rounded-full bg-blue-600 ml-3 mr-1" />A realizar</span>
           </div>
         </div>
       </div>
