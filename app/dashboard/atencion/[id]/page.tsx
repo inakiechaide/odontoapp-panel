@@ -16,8 +16,8 @@ import { cn, edad, formatDateTime, money, MEDIOS_PAGO, ATTENDED_STATUSES, FREE_S
 import { useUIStore } from '@/stores/ui.store'
 import { usePatient } from '@/hooks/useData'
 import { useObrasSociales } from '@/hooks/useCatalog'
-import { usePlan, useRefreshPatient, subirArchivo, comprimirImagen, type PlanItem } from '@/hooks/useClinical'
-import { AlertBanner, alertasDe, anamnesisVencida, useAnamnesis } from '@/components/patients/anamnesis'
+import { usePlan, useEvolutions, useRefreshPatient, subirArchivo, comprimirImagen, type PlanItem } from '@/hooks/useClinical'
+import { alertasDe, anamnesisVencida, useAnamnesis } from '@/components/patients/anamnesis'
 import { OdontogramaTab } from '@/components/patients/OdontogramaTab'
 import { PlanTratamiento, piezasDe } from '@/components/clinical/PlanTratamiento'
 import { CAT_EVOLUCION } from '@/components/clinical/HistoriaClinica'
@@ -49,6 +49,7 @@ export default function AtencionPage() {
   const { data: patient } = usePatient(patientId)
   const { data: anam } = useAnamnesis(patientId)
   const { data: plan } = usePlan(patientId)
+  const { data: evs } = useEvolutions(patientId)
   const { label: osLabel } = useObrasSociales()
   const refresh = useRefreshPatient(patientId)
 
@@ -214,146 +215,188 @@ export default function AtencionPage() {
     )
   }
 
+  const saldo = Number(p?.resumen?.saldo ?? 0)
+  const abiertos = (plan ?? []).filter((x) => x.abierto)
+  const sinConsent = abiertos.filter((x) => x.requiereConsentimiento && x.consentimiento?.estado !== 'FIRMADO')
+  const ultimas = (evs ?? []).filter((e) => !e.anulada && !e.parentId).slice(0, 3)
+  const avisos: { txt: string; href?: string; tono: 'rojo' | 'ambar' }[] = []
+  if (!v) avisos.push({ txt: 'Sin anamnesis', href: `/dashboard/pacientes/${patientId}?tab=anamnesis`, tono: 'rojo' })
+  else if (v.origen === 'PACIENTE' && v.revisada === false) avisos.push({ txt: 'Anamnesis sin revisar', href: `/dashboard/pacientes/${patientId}?tab=anamnesis`, tono: 'ambar' })
+  else if (anamnesisVencida(v)) avisos.push({ txt: 'Anamnesis de hace más de 1 año', href: `/dashboard/pacientes/${patientId}?tab=anamnesis`, tono: 'ambar' })
+  sinConsent.forEach((x) => avisos.push({ txt: `Falta consentimiento: ${x.nombre}${x.dientesAfectados?.length ? ` ${x.dientesAfectados.join(',')}` : ''}`, tono: 'rojo' }))
+  if (saldo > 0) avisos.push({ txt: `Debe ${money(saldo)}`, tono: 'ambar' })
+  if (anios != null && anios < 18 && !p.tutorNombre) avisos.push({ txt: 'Menor sin adulto responsable cargado', href: `/dashboard/pacientes/${patientId}?tab=admin`, tono: 'rojo' })
+
+  const finalizarBtn = (cls?: string) => (
+    <button onClick={finalizar} disabled={finalizando}
+      className={cn('flex items-center justify-center gap-2 px-6 py-3.5 bg-green-600 text-white text-base font-semibold rounded-xl hover:bg-green-700 disabled:opacity-60', cls)}>
+      {finalizando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} Finalizar atención
+    </button>
+  )
+
   return (
-    <div className="max-w-5xl space-y-4">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-start gap-3">
-        <button onClick={() => router.back()} className="p-2 rounded-lg hover:bg-gray-100 text-gray-400" aria-label="Volver"><ArrowLeft className="w-5 h-5" /></button>
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-green-700 uppercase tracking-wide flex items-center gap-1"><Stethoscope className="w-3.5 h-3.5" /> En atención</p>
-          <h1 className="text-xl font-bold text-gray-900">
-            {p.nombre} {p.apellido}{anios != null && <span className="ml-2 text-base font-normal text-gray-500">{anios} años</span>}
-          </h1>
-          <p className="text-sm text-gray-500">
-            {formatDateTime(appt.fechaHora)} · {appt.tipoTratamiento || 'Consulta'} · {osLabel(p.obraSocial)}
-            {appt.nroAutorizacion ? ` · Aut. ${appt.nroAutorizacion}` : ''}
-          </p>
-          {appt.motivoConsulta && <p className="text-sm text-gray-600 mt-0.5">Motivo: {appt.motivoConsulta}</p>}
+    <div className="max-w-7xl space-y-4">
+      {/* ── Cabecera: quién es y qué no puede pasarse por alto ── */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+        <div className="flex items-start gap-3">
+          <button onClick={() => router.back()} className="p-1.5 -ml-1 rounded-lg hover:bg-gray-100 text-gray-400" aria-label="Volver"><ArrowLeft className="w-5 h-5" /></button>
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{p.nombre} {p.apellido}</h1>
+              <span className="text-gray-500">{anios != null ? `${anios} años · ` : ''}{osLabel(p.obraSocial)}{appt.nroAutorizacion ? ` · Aut. ${appt.nroAutorizacion}` : ''}</span>
+            </div>
+            <p className="text-sm text-gray-600 mt-0.5">
+              <span className="inline-flex items-center gap-1 text-green-700 font-semibold mr-1.5"><Stethoscope className="w-3.5 h-3.5" /> En atención</span>
+              {formatDateTime(appt.fechaHora).split(' ').pop()} · <b className="font-medium text-gray-800">{appt.tipoTratamiento || 'Consulta'}</b>
+              {appt.motivoConsulta && <> · Motivo: <b className="font-medium text-gray-800">{appt.motivoConsulta}</b></>}
+            </p>
+          </div>
+          <Link href={`/dashboard/pacientes/${patientId}`} className="px-3 py-1.5 border border-gray-300 rounded-xl text-sm hover:bg-gray-50 whitespace-nowrap">Ficha</Link>
         </div>
-        <Link href={`/dashboard/pacientes/${patientId}`} className="px-2.5 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-xl text-xs sm:text-sm hover:bg-gray-50 whitespace-nowrap">Ficha</Link>
+
+        {alertas.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-red-50 border border-red-200 px-3 py-2">
+            <AlertTriangle className="w-4 h-4 text-red-600" />
+            {alertas.map((a) => <span key={a} className="px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-semibold">{a}</span>)}
+          </div>
+        )}
+        {avisos.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {avisos.map((a) => {
+              const cls = cn('px-2.5 py-1 rounded-full text-xs font-medium border', a.tono === 'rojo' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-900')
+              return a.href ? <Link key={a.txt} href={a.href} className={cn(cls, 'hover:underline')}>{a.txt}</Link> : <span key={a.txt} className={cls}>{a.txt}</span>
+            })}
+          </div>
+        )}
+        {p.notasMedicas && (
+          <details className="rounded-xl bg-amber-50/60 border border-amber-200 px-3 py-2 group">
+            <summary className="cursor-pointer text-sm text-gray-800 list-none">
+              <b>Notas:</b> <span className="group-open:hidden">{p.notasMedicas.length > 140 ? `${p.notasMedicas.slice(0, 140)}… ` : p.notasMedicas}</span>
+              {p.notasMedicas.length > 140 && <span className="text-brand-700 text-xs group-open:hidden"> ver todo</span>}
+            </summary>
+            <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{p.notasMedicas}</p>
+          </details>
+        )}
+        {yaCerrado && <p className="text-xs text-blue-800 bg-blue-50 rounded-lg px-3 py-1.5">Este turno ya figura como atendido: lo que agregues se suma a la historia clínica.</p>}
       </div>
 
-      {yaCerrado && (
-        <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-sm text-blue-900">
-          Este turno ya figura como atendido. Lo que agregues ahora se suma a la historia clínica.
-        </div>
-      )}
-      <AlertBanner alertas={alertas} />
-      {p.notasMedicas && (
-        <details className="bg-amber-50/60 rounded-xl border border-amber-200 p-3" open>
-          <summary className="cursor-pointer text-sm font-semibold text-gray-900">Notas del paciente</summary>
-          <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed mt-1.5">{p.notasMedicas}</p>
-        </details>
-      )}
-      {(!v || (v.origen === 'PACIENTE' && v.revisada === false) || anamnesisVencida(v)) && (
-        <Link href={`/dashboard/pacientes/${patientId}?tab=anamnesis`} className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
-          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-          {!v ? 'Falta la anamnesis: completala antes de empezar.' : v.revisada === false ? 'El paciente completó la anamnesis: revisala con él.' : 'La anamnesis tiene más de un año: preguntá si hubo cambios.'}
-        </Link>
-      )}
-
-      {/* 1. Odontograma y plan */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wide">1 · Odontograma y plan</h2>
-        <details className="bg-white rounded-xl border border-gray-200 p-3 group" open>
-          <summary className="cursor-pointer text-sm font-medium text-gray-700">Odontograma <span className="text-gray-400 font-normal">(marcá en azul lo que hay que hacer y guardá)</span></summary>
-          <div className="mt-3"><OdontogramaTab patientId={patientId} onDirtyChange={setOdoDirty} /></div>
-        </details>
-        {patient && <PlanTratamiento patient={patient} modo="atencion" hoy={hoy} onToggleHoy={toggleHoy} />}
-      </section>
-
-      {/* 2. Evolución */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wide">2 · Evolución</h2>
-        <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
-          {(plantillas.length > 0 || FRASES.length > 0) && (
-            <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1 sm:flex-wrap sm:overflow-visible">
-              {plantillas.map((pl) => (
-                <button key={pl.nombre} onClick={() => agregarTexto(pl.texto)} className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium bg-brand-50 text-brand-800 border border-brand-200 hover:bg-brand-100">
-                  + Plantilla {pl.nombre}
-                </button>
-              ))}
-              {FRASES.map((f) => (
-                <button key={f} onClick={() => agregarTexto(f)} className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs bg-gray-100 text-gray-700 hover:bg-gray-200">{f}</button>
-              ))}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-4 items-start">
+        {/* ── Izquierda: boca y plan ── */}
+        <div className="space-y-4 min-w-0">
+          {patient && <PlanTratamiento patient={patient} modo="atencion" hoy={hoy} onToggleHoy={toggleHoy} />}
+          {ultimas.length > 0 && (
+            <div className="bg-white rounded-2xl border border-gray-200 p-4">
+              <p className="text-sm font-semibold text-gray-900 mb-2">Últimas evoluciones</p>
+              <ul className="space-y-2.5">
+                {ultimas.map((e) => (
+                  <li key={e.id} className="text-sm">
+                    <p className="text-xs text-gray-500">{formatDateTime(e.fecha)}{e.authorNombre ? ` · ${e.authorNombre}` : ''}</p>
+                    <p className="text-gray-800 whitespace-pre-wrap line-clamp-3">{e.texto}</p>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
-          <div className="relative">
-            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} className={cn(input, 'pr-14 leading-relaxed')}
-              placeholder={hechosHoy.length ? `Se agrega solo: "Realizado: ${hechosHoy.map((i) => i.nombre).join('; ')}". Sumá hallazgos e indicaciones…` : 'Qué se hizo, hallazgos, indicaciones…'} />
-            <button onClick={dictar} aria-label={escuchando ? 'Detener dictado' : 'Dictar'} title="Dictar por voz"
-              className={cn('absolute right-2 top-2 w-10 h-10 rounded-full flex items-center justify-center', escuchando ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-100 text-gray-600 hover:bg-gray-200')}>
-              {escuchando ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_140px] gap-2">
-            <select value={anest.anestesia} onChange={(e) => setAnest((a) => ({ ...a, anestesia: e.target.value }))} className={input} aria-label="Anestesia">
-              <option value="">Sin anestesia</option>
-              {ANESTESICOS.map((a) => <option key={a}>{a}</option>)}
-            </select>
-            {anest.anestesia && <>
-              <input value={anest.carpules} onChange={(e) => setAnest((a) => ({ ...a, carpules: e.target.value }))} className={input} placeholder="Carpules" inputMode="decimal" />
-              <input value={anest.lote} onChange={(e) => setAnest((a) => ({ ...a, lote: e.target.value }))} className={input} placeholder="Lote" />
-            </>}
-          </div>
-          <div>
-            <input ref={fotoRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={onFotos} />
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              <button onClick={() => fotoRef.current?.click()} className="flex-shrink-0 w-20 h-20 rounded-xl border-2 border-dashed border-gray-300 text-gray-500 flex flex-col items-center justify-center text-xs gap-1 hover:border-brand-400">
-                <Camera className="w-5 h-5" /> Foto
-              </button>
-              {fotos.map((f, k) => (
-                <div key={f.url} className="relative flex-shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={f.url} alt={`Foto ${k + 1}`} className="w-20 h-20 object-cover rounded-xl border border-gray-200" />
-                  <button onClick={() => setFotos((x) => x.filter((_, j) => j !== k))} aria-label="Quitar foto" className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-gray-900 text-white flex items-center justify-center"><X className="w-3.5 h-3.5" /></button>
+        </div>
+
+        {/* ── Derecha: lo de hoy (queda a la vista) ── */}
+        <div className="lg:sticky lg:top-4 space-y-3">
+          <div className="bg-white rounded-2xl border-2 border-green-200 p-4 space-y-4">
+            <div>
+              <p className="text-sm font-bold text-gray-900">Hoy</p>
+              {hechosHoy.length ? (
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {hechosHoy.map((x) => (
+                    <button key={x.id} onClick={() => toggleHoy(x)} className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-green-600 text-white text-xs font-medium">
+                      <Check className="w-3.5 h-3.5" /> {x.nombre}{piezasDe(x) ? ` ${piezasDe(x)}` : ''} <X className="w-3 h-3 opacity-70" />
+                    </button>
+                  ))}
                 </div>
-              ))}
+              ) : <p className="text-xs text-gray-500 mt-1">Tocá ✓ en el plan en lo que hagas hoy (o escribí la evolución).</p>}
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* 3. Cobro */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wide">3 · Cobro</h2>
-        <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
-          {hechosHoy.some((i) => i.enPresupuestoAceptado) && (
-            <p className="text-xs text-gray-500">Lo que está en un presupuesto aceptado ya figura en la cuenta: no se vuelve a cargar.</p>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <label className="text-xs text-gray-500">Importe de hoy
-              <input value={importe} onChange={(e) => { setImporte(e.target.value); setImporteTocado(true) }} className={cn(input, 'mt-1')} inputMode="decimal" placeholder="0" />
-            </label>
-            <label className="text-xs text-gray-500">Paga ahora
-              <div className="flex gap-1 mt-1">
-                <input value={pago} onChange={(e) => setPago(e.target.value)} className={input} inputMode="decimal" placeholder="0" />
-                {Number(importe) > 0 && <button onClick={() => setPago(importe)} className="px-2 text-xs border border-gray-300 rounded-xl hover:bg-gray-50 whitespace-nowrap">Todo</button>}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-gray-800">Evolución</p>
+                <button onClick={dictar} className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium', escuchando ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-100 text-gray-700 hover:bg-gray-200')}>
+                  {escuchando ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />} {escuchando ? 'Detener' : 'Dictar'}
+                </button>
               </div>
-            </label>
-            <label className="text-xs text-gray-500">Medio
-              <select value={medio} onChange={(e) => setMedio(e.target.value)} className={cn(input, 'mt-1')}>
-                {Object.entries(MEDIOS_PAGO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
-            </label>
-          </div>
-          {(Number(importe) > 0 || Number(pago) > 0) && (
-            <p className="text-sm text-gray-600">Queda {Number(importe) - Number(pago) > 0 ? <b className="text-red-700">debiendo {money(Number(importe) - Number(pago))}</b> : 'al día'} por hoy.</p>
-          )}
-        </div>
-      </section>
+              <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={5} className={cn(input, 'leading-relaxed')}
+                placeholder={hechosHoy.length ? 'Lo tildado se agrega solo. Sumá hallazgos e indicaciones…' : 'Qué se hizo, hallazgos, indicaciones…'} />
+              <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+                {plantillas.map((pl) => (
+                  <button key={pl.nombre} onClick={() => agregarTexto(pl.texto)} className="flex-shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-medium bg-brand-50 text-brand-800 border border-brand-200">+ {pl.nombre}</button>
+                ))}
+                {FRASES.map((f) => (
+                  <button key={f} onClick={() => agregarTexto(f)} className="flex-shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-xs bg-gray-100 text-gray-700 hover:bg-gray-200">{f}</button>
+                ))}
+              </div>
+              <div className="grid grid-cols-[1fr_72px_88px] gap-1.5">
+                <select value={anest.anestesia} onChange={(e) => setAnest((a) => ({ ...a, anestesia: e.target.value }))} className={cn(input, 'py-2 text-sm')} aria-label="Anestesia">
+                  <option value="">Sin anestesia</option>
+                  {ANESTESICOS.map((a) => <option key={a}>{a}</option>)}
+                </select>
+                <input value={anest.carpules} onChange={(e) => setAnest((a) => ({ ...a, carpules: e.target.value }))} disabled={!anest.anestesia} className={cn(input, 'py-2 text-sm disabled:bg-gray-50')} placeholder="Carp." inputMode="decimal" />
+                <input value={anest.lote} onChange={(e) => setAnest((a) => ({ ...a, lote: e.target.value }))} disabled={!anest.anestesia} className={cn(input, 'py-2 text-sm disabled:bg-gray-50')} placeholder="Lote" />
+              </div>
+              <input ref={fotoRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={onFotos} />
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                <button onClick={() => fotoRef.current?.click()} className="flex-shrink-0 w-16 h-16 rounded-xl border-2 border-dashed border-gray-300 text-gray-500 flex flex-col items-center justify-center text-[11px] gap-0.5 hover:border-brand-400">
+                  <Camera className="w-5 h-5" /> Foto
+                </button>
+                {fotos.map((f, k) => (
+                  <div key={f.url} className="relative flex-shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.url} alt={`Foto ${k + 1}`} className="w-16 h-16 object-cover rounded-xl border border-gray-200" />
+                    <button onClick={() => setFotos((x) => x.filter((_, j) => j !== k))} aria-label="Quitar foto" className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gray-900 text-white flex items-center justify-center"><X className="w-3 h-3" /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-      {/* Barra fija */}
-      <div className="sticky bottom-0 z-30 -mx-4 sm:mx-0 bg-white/95 backdrop-blur border-t sm:border sm:rounded-2xl border-gray-200 px-4 py-3 shadow-lg">
-        <div className="flex items-center gap-3">
-          <p className="hidden sm:block flex-1 text-sm text-gray-600 truncate">
-            {hechosHoy.length ? `Hoy: ${hechosHoy.map((i) => `${i.nombre}${i.dientesAfectados?.length ? ` ${i.dientesAfectados.join(',')}` : ''}`).join(' · ')}` : 'Tildá en el plan lo que hiciste hoy'}
-          </p>
-          <button onClick={finalizar} disabled={finalizando}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-8 py-3.5 bg-green-600 text-white text-base font-semibold rounded-xl hover:bg-green-700 disabled:opacity-60">
-            {finalizando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />} Finalizar atención
-          </button>
+            <div className="space-y-2 border-t border-gray-100 pt-3">
+              <p className="text-sm font-semibold text-gray-800">Cobro de hoy</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <label className="text-[11px] text-gray-500">Importe
+                  <input value={importe} onChange={(e) => { setImporte(e.target.value); setImporteTocado(true) }} className={cn(input, 'py-2 mt-0.5')} inputMode="decimal" placeholder="0" />
+                </label>
+                <label className="text-[11px] text-gray-500">Paga ahora
+                  <div className="flex gap-1 mt-0.5">
+                    <input value={pago} onChange={(e) => setPago(e.target.value)} className={cn(input, 'py-2')} inputMode="decimal" placeholder="0" />
+                    {Number(importe) > 0 && <button onClick={() => setPago(importe)} className="px-2 text-xs border border-gray-300 rounded-xl hover:bg-gray-50">Todo</button>}
+                  </div>
+                </label>
+              </div>
+              {Number(pago) > 0 && (
+                <div className="flex gap-1 flex-wrap">
+                  {Object.entries(MEDIOS_PAGO).map(([k, l]) => (
+                    <button key={k} onClick={() => setMedio(k)} className={cn('px-2.5 py-1 rounded-full text-xs border', medio === k ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-600')}>{l}</button>
+                  ))}
+                </div>
+              )}
+              <p className="text-xs text-gray-500">
+                {hechosHoy.some((x) => x.enPresupuestoAceptado) ? 'Lo que está en un presupuesto aceptado ya está en la cuenta. ' : ''}
+                {(Number(importe) > 0 || Number(pago) > 0) && (Number(importe) - Number(pago) > 0 ? <b className="text-red-700">Queda debiendo {money(Number(importe) - Number(pago))}</b> : 'Queda al día por hoy.')}
+                {saldo > 0 && <> Saldo anterior: <b className="text-red-700">{money(saldo)}</b></>}
+              </p>
+            </div>
+
+            {finalizarBtn('w-full hidden lg:flex')}
+          </div>
         </div>
+      </div>
+
+      {/* Odontograma a todo el ancho */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-3 sm:p-4">
+        <p className="text-sm font-semibold text-gray-900 mb-2">Odontograma <span className="font-normal text-gray-400">· azul = a realizar (pasa al plan al guardar)</span></p>
+        <OdontogramaTab patientId={patientId} onDirtyChange={setOdoDirty} compacto />
+      </div>
+
+      {/* Barra fija en celular/tablet */}
+      <div className="lg:hidden sticky bottom-0 z-30 -mx-4 sm:mx-0 bg-white/95 backdrop-blur border-t sm:border sm:rounded-2xl border-gray-200 px-4 py-3 shadow-lg flex items-center gap-3">
+        <p className="flex-1 text-xs text-gray-600 truncate">{hechosHoy.length ? `Hoy: ${hechosHoy.map((x) => x.nombre).join(' · ')}` : 'Tildá lo que hiciste hoy'}</p>
+        {finalizarBtn()}
       </div>
     </div>
   )

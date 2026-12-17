@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react'
+import { cn } from '@/lib/utils'
 
 // ── Tipos ─────────────────────────────────────────────────────────
 export type Cara = 'O' | 'V' | 'L' | 'M' | 'D' | 'TODO' | 'APICE' | 'FURCA' | 'MARGEN' | 'INTER' | 'UNIDA'
@@ -361,9 +362,10 @@ interface Props {
   value?: OdontogramMark[]
   onChange?: (marks: OdontogramMark[]) => void
   readOnly?: boolean
+  compacto?: boolean
 }
 
-export function Odontogram({ value = [], onChange, readOnly = false }: Props) {
+export function Odontogram({ value = [], onChange, readOnly = false, compacto = false }: Props) {
   const [marks, setMarks] = useState<Record<string, OdontogramMark>>({})
   const [presId, setPresId] = useState<string>('caries')
   const [gradoFurca, setGradoFurca] = useState<number>(1)
@@ -493,7 +495,7 @@ export function Odontogram({ value = [], onChange, readOnly = false }: Props) {
               Borrar
             </button>
           </div>
-          <p className="text-xs text-gray-400">
+          <p className={cn('text-xs text-gray-400', compacto && 'hidden')}>
             Elegí la prestación (el color es automático) y tocá el diente: las de “Caras” se marcan en la cara que tocás; las de pieza, raíz o entre-piezas se aplican con un click en el diente. Para diastema/empaquetamiento/puente, la marca conecta con el diente de la derecha.
           </p>
         </div>
@@ -524,8 +526,8 @@ export function Odontogram({ value = [], onChange, readOnly = false }: Props) {
       </div>
 
       {/* Leyenda */}
-      <div className="bg-white rounded-xl border border-gray-200 p-3">
-        <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Referencias</p>
+      <details className="bg-white rounded-xl border border-gray-200 p-3" open={!compacto}>
+        <summary className="text-xs font-semibold text-gray-500 uppercase mb-2 cursor-pointer">Referencias</summary>
         <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 text-xs text-gray-600">
           {PRESTACIONES.map((p) => (
             <span key={p.id} className="flex items-center gap-2">
@@ -534,7 +536,7 @@ export function Odontogram({ value = [], onChange, readOnly = false }: Props) {
             </span>
           ))}
         </div>
-      </div>
+      </details>
     </div>
   )
 }

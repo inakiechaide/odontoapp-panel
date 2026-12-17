@@ -11,7 +11,7 @@ import { DictadoOdontograma } from '@/components/odontogram/DictadoOdontograma'
 
 interface Snapshot { id: string; marks: OdontogramMark[]; esInicial: boolean; createdAt: string; createdByNombre: string | null }
 
-export function OdontogramaTab({ patientId, onDirtyChange, readOnly = false }: { patientId: string; onDirtyChange?: (dirty: boolean) => void; readOnly?: boolean }) {
+export function OdontogramaTab({ patientId, onDirtyChange, readOnly = false, compacto = false }: { patientId: string; onDirtyChange?: (dirty: boolean) => void; readOnly?: boolean; compacto?: boolean }) {
   const qc = useQueryClient()
   const [marks, setMarks] = useState<OdontogramMark[]>([])
   const [dirty, setDirty] = useState(false)
@@ -107,9 +107,9 @@ export function OdontogramaTab({ patientId, onDirtyChange, readOnly = false }: {
       )}
 
       {vista === 'actual' ? (
-        <Odontogram value={marks} readOnly={readOnly} onChange={(d) => { setMarks(d); setDirty(true) }} />
+        <Odontogram value={marks} readOnly={readOnly} compacto={compacto} onChange={(d) => { setMarks(d); setDirty(true) }} />
       ) : (
-        <Odontogram value={snapshot?.marks ?? []} readOnly />
+        <Odontogram value={snapshot?.marks ?? []} readOnly compacto={compacto} />
       )}
 
       {!historial?.length && (
