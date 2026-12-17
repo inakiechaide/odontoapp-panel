@@ -23,6 +23,7 @@ import { PlanTratamiento, piezasDe } from '@/components/clinical/PlanTratamiento
 import { CAT_EVOLUCION } from '@/components/clinical/HistoriaClinica'
 import { DocumentosModal } from '@/components/clinical/Documents'
 import { DarTurnoRapido } from '@/components/agenda/TurnoRapido'
+import { ArchivosPaciente } from '@/components/clinical/ArchivosPaciente'
 
 const ANESTESICOS = ['Lidocaína 2% c/ epinefrina', 'Carticaína 4% c/ epinefrina', 'Mepivacaína 3% s/ vaso', 'Prilocaína 3% c/ felipresina', 'Tópica']
 const FRASES = [
@@ -284,6 +285,7 @@ export default function AtencionPage() {
         {/* ── Izquierda: boca y plan ── */}
         <div className="space-y-4 min-w-0">
           {patient && <PlanTratamiento patient={patient} modo="atencion" hoy={hoy} onToggleHoy={toggleHoy} />}
+          <ArchivosPaciente patientId={patientId} />
           {ultimas.length > 0 && (
             <div className="bg-white rounded-2xl border border-gray-200 p-4">
               <p className="text-sm font-semibold text-gray-900 mb-2">Últimas evoluciones</p>

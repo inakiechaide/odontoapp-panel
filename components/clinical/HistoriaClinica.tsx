@@ -14,6 +14,7 @@ import {
 } from '@/hooks/useClinical'
 import { EstudiosTab } from '@/components/patients/EstudiosTab'
 import { ConsentModal } from './Documents'
+import { Visor } from './ArchivosPaciente'
 
 export const SLOTS_INICIALES = ['Frente', 'Sonrisa', 'Perfil derecho', 'Perfil izquierdo', 'Oclusal superior', 'Oclusal inferior', 'Lateral derecha', 'Lateral izquierda']
 export const CAT_INICIAL = 'Foto inicial'
@@ -197,6 +198,8 @@ function Imagenes({ patientId }: { patientId: string }) {
   const [antes, setAntes] = useState<string>('')
   const [despues, setDespues] = useState<string>('')
   const [comparar, setComparar] = useState(false)
+  const galeria = [...fotos].reverse().filter((f) => f.categoria !== 'Perfil' && f.url)
+  const [visor, setVisor] = useState<number | null>(null)
   const fA = fotos.find((f) => f.id === antes) ?? iniciales[0] ?? fotos[0]
   const fD = fotos.find((f) => f.id === despues) ?? fotos[fotos.length - 1]
 
@@ -285,16 +288,17 @@ function Imagenes({ patientId }: { patientId: string }) {
           <p className="text-sm text-gray-400 text-center py-4">Todavía no hay fotos. Las que saques en la atención aparecen acá y en la evolución del día.</p>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-            {[...fotos].reverse().filter((f) => f.categoria !== 'Perfil').map((f) => (
-              <a key={f.id} href={f.url ?? '#'} target="_blank" rel="noreferrer" className="block">
+            {galeria.map((f, k) => (
+              <button key={f.id} onClick={() => setVisor(k)} className="block text-left">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={f.url ?? ''} alt={f.nombreArchivo} className="w-full aspect-square object-cover rounded-lg border border-gray-200" />
                 <p className="text-[11px] text-gray-500 mt-0.5 truncate">{formatDate(f.createdAt)} · {(f.categoria ?? '').replace(`${CAT_INICIAL}: `, '')}</p>
-              </a>
+              </button>
             ))}
           </div>
         )}
       </div>
+      {visor !== null && <Visor fotos={galeria} inicio={visor} onClose={() => setVisor(null)} />}
     </div>
   )
 }
