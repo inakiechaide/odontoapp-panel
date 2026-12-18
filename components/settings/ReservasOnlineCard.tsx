@@ -1,9 +1,9 @@
 'use client'
 
 // Configuración de los turnos por internet
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Globe, Copy, RefreshCw, ExternalLink, ShieldCheck } from 'lucide-react'
+import { Globe, Copy, RefreshCw, ExternalLink, ShieldCheck, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -20,24 +20,37 @@ export default function ReservasOnlineCard() {
   const { data: cfg } = useQuery<any>({ queryKey: ['reservas-config'], queryFn: async () => (await api.get('/reservas-online/config')).data })
   const [f, setF] = useState<any>(null)
   const [saving, setSaving] = useState(false)
-  useEffect(() => { if (cfg) setF(cfg) }, [cfg])
+  const timer = useRef<any>(null)
+  useEffect(() => { if (cfg && !f) setF(cfg) }, [cfg]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!f) return null
 
   const link = typeof window !== 'undefined' ? `${window.location.origin}/reservar/${f.slug}` : ''
-  const set = (k: string, v: any) => setF((p: any) => ({ ...p, [k]: v }))
-  async function guardar(extra?: any) {
+  // Cada cambio se guarda solo (con una pequeña espera para los números y el mensaje)
+  async function guardar(nuevo: any) {
     setSaving(true)
-    try { const r = (await api.put('/reservas-online/config', { ...f, ...extra })).data; setF(r); qc.setQueryData(['reservas-config'], r); toast.success('Guardado') }
+    try { const r = (await api.put('/reservas-online/config', nuevo)).data; qc.setQueryData(['reservas-config'], r) }
     catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo guardar') } finally { setSaving(false) }
   }
+  const set = (k: string, v: any, espera = 0) => {
+    const nuevo = { ...f, [k]: v }
+    setF(nuevo)
+    if (!esAdmin) return
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => guardar(nuevo), espera)
+  }
+  const conHorario = (dentists ?? []).filter((d: any) => f.dentistIds.includes(d.id) && d.schedules?.some((x: any) => x.activo))
+  const problema = !f.activo ? 'Está apagado: activalo arriba a la derecha.'
+    : !f.dentistIds.length ? 'Elegí al menos un profesional para que el enlace funcione.'
+    : !conHorario.length ? 'Los profesionales elegidos no tienen horarios de atención cargados (se cargan en Profesionales).'
+    : null
   async function regenerar() {
     if (!(await confirmar({ titulo: 'Cambiar el enlace', mensaje: 'El enlace actual deja de funcionar. Usalo si se difundió donde no querías.', aceptar: 'Cambiar enlace', peligro: true }))) return
-    const r = (await api.post('/reservas-online/config/regenerar')).data; setF(r); qc.setQueryData(['reservas-config'], r)
+    const r = (await api.post('/reservas-online/config/regenerar')).data; setF((p: any) => ({ ...p, slug: r.slug })); qc.setQueryData(['reservas-config'], r)
   }
   const num = (k: string, label: string, sufijo: string) => (
     <label className="block">
       <span className="block text-xs text-gray-500 mb-1">{label}</span>
-      <span className="flex items-center gap-1.5"><input disabled={!esAdmin} inputMode="numeric" value={f[k]} onChange={(e) => set(k, e.target.value.replace(/\D/g, ''))} className={cn(input, 'w-20')} /><span className="text-sm text-gray-500">{sufijo}</span></span>
+      <span className="flex items-center gap-1.5"><input disabled={!esAdmin} inputMode="numeric" value={f[k]} onChange={(e) => set(k, e.target.value.replace(/\D/g, ''), 900)} className={cn(input, 'w-20')} /><span className="text-sm text-gray-500">{sufijo}</span></span>
     </label>
   )
 
@@ -49,10 +62,14 @@ export default function ReservasOnlineCard() {
           <p className="text-sm text-gray-500 mt-0.5">Un enlace para que los pacientes pidan turno solos, en los horarios libres.</p>
         </div>
         <label className="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" disabled={!esAdmin} checked={f.activo} onChange={(e) => guardar({ activo: e.target.checked })} className="w-5 h-5 rounded" />
+          <input type="checkbox" disabled={!esAdmin} checked={f.activo} onChange={(e) => set('activo', e.target.checked)} className="w-5 h-5 rounded" />
           {f.activo ? 'Activado' : 'Apagado'}
         </label>
       </div>
+
+      {problema
+        ? <p className="flex items-start gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> El enlace todavía no funciona. {problema}</p>
+        : <p className="flex items-center gap-2 text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2"><CheckCircle2 className="w-4 h-4" /> Funcionando: los pacientes ya pueden pedir turno con este enlace.{saving ? ' Guardando…' : ''}</p>}
 
       <div className="flex flex-wrap items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">
         <code className="text-xs sm:text-sm text-gray-800 break-all flex-1 min-w-0">{link}</code>
@@ -98,12 +115,12 @@ export default function ReservasOnlineCard() {
       </div>
       <label className="block">
         <span className="block text-xs text-gray-500 mb-1">Mensaje para el paciente (opcional)</span>
-        <textarea disabled={!esAdmin} value={f.mensaje ?? ''} onChange={(e) => set('mensaje', e.target.value)} rows={2} maxLength={500} placeholder="Ej: Para urgencias escribinos por WhatsApp." className={cn(input, 'resize-none')} />
+        <textarea disabled={!esAdmin} value={f.mensaje ?? ''} onChange={(e) => set('mensaje', e.target.value, 900)} rows={2} maxLength={500} placeholder="Ej: Para urgencias escribinos por WhatsApp." className={cn(input, 'resize-none')} />
       </label>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3">
         <p className="text-xs text-gray-500 flex items-start gap-1.5 max-w-md"><ShieldCheck className="w-4 h-4 text-green-600 shrink-0" /> Cada celular puede tener un solo pedido pendiente, hay pocos pedidos por conexión y un máximo por día. No hace falta que el WhatsApp esté conectado: el paciente ve todo en pantalla. Si el enlace se difunde donde no querías, cambialo.</p>
-        {esAdmin && <button onClick={() => guardar()} disabled={saving} className="px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700 disabled:opacity-50">{saving ? 'Guardando…' : 'Guardar'}</button>}
+        <span className="text-xs text-gray-500">{saving ? 'Guardando…' : 'Los cambios se guardan solos'}</span>
       </div>
     </div>
   )
