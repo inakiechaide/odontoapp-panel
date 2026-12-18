@@ -7,6 +7,7 @@ import { Globe, Check, X } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { dentistName } from '@/hooks/useCatalog'
+import { abrirWhatsApp, waLink } from '@/lib/utils'
 import { pedirTexto } from '@/components/ui/dialogs'
 
 const fecha = (iso: string) => new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
@@ -18,14 +19,27 @@ export function PedidosOnline() {
   const refrescar = () => { qc.invalidateQueries({ queryKey: ['reservas-pendientes'] }); qc.invalidateQueries({ queryKey: ['agenda'] }) }
 
   async function aprobar(a: any) {
-    try { await api.post(`/reservas-online/${a.id}/aprobar`); toast.success('Turno confirmado. Le avisamos por WhatsApp.'); refrescar() }
-    catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo confirmar') }
+    // Si el WhatsApp del consultorio no está conectado, se abre WhatsApp con el mensaje listo para mandarlo a mano
+    try {
+      await abrirWhatsApp(async () => {
+        const r = (await api.post(`/reservas-online/${a.id}/aprobar`)).data
+        refrescar()
+        if (r.avisado) { toast.success('Turno confirmado. Le avisamos por WhatsApp.'); return null }
+        toast.success('Turno confirmado. Mandale el aviso desde WhatsApp.')
+        return waLink(r.telefono, r.mensaje)
+      })
+    } catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo confirmar') }
   }
   async function rechazar(a: any) {
     const motivo = await pedirTexto({ titulo: 'No aprobar el pedido', mensaje: 'El horario queda libre y le avisamos por WhatsApp.', etiqueta: 'Mensaje para el paciente (opcional)', placeholder: 'Ej: ese día no atendemos primeras consultas', aceptar: 'No aprobar', peligro: true })
     if (motivo === null) return
-    try { await api.post(`/reservas-online/${a.id}/rechazar`, { motivo }); refrescar() }
-    catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo rechazar') }
+    try {
+      await abrirWhatsApp(async () => {
+        const r = (await api.post(`/reservas-online/${a.id}/rechazar`, { motivo })).data
+        refrescar()
+        return r.avisado ? null : waLink(r.telefono, r.mensaje)
+      })
+    } catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo rechazar') }
   }
 
   return (

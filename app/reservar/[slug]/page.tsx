@@ -1,16 +1,16 @@
 'use client'
 
-// Pedido de turno por internet: profesional → día y hora → verificación por WhatsApp → datos → listo
+// Pedido de turno por internet en dos pasos: 1) día y hora  2) nombre y celular. No depende de WhatsApp.
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { DayPicker } from 'react-day-picker'
 import { es } from 'date-fns/locale'
 import { format } from 'date-fns'
-import { AlertCircle, CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Loader2, MessageCircle } from 'lucide-react'
+import { AlertCircle, CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { publicApi } from '@/lib/public-api'
 import { cn } from '@/lib/utils'
 
-type Paso = 'turno' | 'telefono' | 'codigo' | 'datos' | 'listo'
+type Paso = 'turno' | 'datos' | 'listo'
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
 const fechaLarga = (iso: string) => new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
 
@@ -25,13 +25,9 @@ export default function ReservarPage() {
   const [horarios, setHorarios] = useState<{ start: string; hora: string }[] | null>(null)
   const [slot, setSlot] = useState<{ start: string; hora: string } | null>(null)
   const [telefono, setTelefono] = useState('')
-  const [codigo, setCodigo] = useState('')
-  const [sesion, setSesion] = useState('')
-  const [pacienteNombre, setPacienteNombre] = useState<string | null>(null)
   const [nombre, setNombre] = useState('')
-  const [apellido, setApellido] = useState('')
-  const [dni, setDni] = useState('')
   const [motivo, setMotivo] = useState('')
+  const [verMotivo, setVerMotivo] = useState(false)
   const [website, setWebsite] = useState('') // trampa para robots
   const [cargando, setCargando] = useState(false)
   const [aviso, setAviso] = useState('')
@@ -47,7 +43,7 @@ export default function ReservarPage() {
   useEffect(() => {
     if (!dentistId) return
     setDias(null); setDia(undefined); setHorarios(null); setSlot(null)
-    publicApi<string[]>(`/reservas/${slug}/dias?dentistId=${dentistId}`).then(setDias).catch((e) => { setDias([]); setAviso(e.message) })
+    publicApi<string[]>(`/reservas/${slug}/dias?dentistId=${dentistId}`).then((d) => { setDias(d); if (d.length) setDia(new Date(`${d[0]}T12:00:00`)) }).catch((e) => { setDias([]); setAviso(e.message) })
   }, [dentistId, slug])
 
   useEffect(() => {
@@ -63,22 +59,12 @@ export default function ReservarPage() {
     setCargando(true); setAviso('')
     try { await f() } catch (e: any) { setAviso(e.message) } finally { setCargando(false) }
   }
-  const pedirCodigo = () => correr(async () => {
-    await publicApi(`/reservas/${slug}/codigo`, { telefono, website })
-    setCodigo(''); setPaso('codigo')
-  })
-  const verificar = () => correr(async () => {
-    const r = await publicApi(`/reservas/${slug}/verificar`, { telefono, codigo })
-    if (r.turnoPendiente) { setAviso(`Ya tenés un turno pedido para el ${fechaLarga(r.turnoPendiente.fechaHora)}. Si querés cambiarlo, cancelalo desde el enlace que te mandamos por WhatsApp.`); return }
-    setSesion(r.sesion); setPacienteNombre(r.paciente?.nombre ?? null); setPaso('datos')
-  })
   const reservar = () => correr(async () => {
     try {
-      const r = await publicApi(`/reservas/${slug}/reservar`, { sesion, dentistId, fechaHora: slot!.start, nombre, apellido, dni, motivo, website })
+      const r = await publicApi(`/reservas/${slug}/reservar`, { dentistId, fechaHora: slot!.start, nombre, telefono, motivo, website })
       setResultado(r); setPaso('listo'); window.scrollTo({ top: 0 })
     } catch (e: any) {
       if (/ocupar/.test(e.message)) { setSlot(null); setPaso('turno'); setDia((d) => d && new Date(d)) }
-      if (/verific/i.test(e.message)) setPaso('telefono')
       throw e
     }
   })
@@ -120,10 +106,10 @@ export default function ReservarPage() {
       <h1 className="text-xl font-bold text-gray-900">{resultado?.estado === 'SOLICITADO' ? '¡Pedido enviado!' : '¡Turno reservado!'}</h1>
       <p className="text-gray-700 first-letter:uppercase"><b>{fechaLarga(resultado.fechaHora)} hs</b><br />con {resultado.profesional}</p>
       <p className="text-gray-600 text-sm">
-        {resultado?.estado === 'SOLICITADO'
-          ? 'El consultorio lo tiene que confirmar. Te avisamos por WhatsApp.'
-          : 'Te mandamos la confirmación por WhatsApp.'} Ahí también tenés el enlace para cancelarlo si no podés venir.
+        {resultado?.estado === 'SOLICITADO' ? 'El consultorio lo va a confirmar y te avisa por WhatsApp.' : 'Te esperamos.'}
       </p>
+      <a href={resultado.enlace} className="block w-full py-3 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50">Ver mi turno o cancelarlo</a>
+      <p className="text-xs text-gray-500">Guardá esta página por si necesitás cancelarlo.</p>
     </div>,
   )
 
@@ -193,51 +179,21 @@ export default function ReservarPage() {
                 )}
               </div>
             )}
-            <button disabled={!slot} onClick={() => setPaso(sesion ? 'datos' : 'telefono')} className={boton}>Continuar</button>
-          </div>
-        )}
-
-        {paso === 'telefono' && (
-          <div className="space-y-3">
-            {resumen}
-            <label className="block text-sm font-medium text-gray-700">Tu celular con WhatsApp</label>
-            <input value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="Ej: 249 4123456" className={input} />
-            <p className="text-xs text-gray-500">Con código de área, sin 0 ni 15. Te mandamos un código por WhatsApp para confirmar que sos vos.</p>
-            <button onClick={pedirCodigo} disabled={cargando || telefono.replace(/\D/g, '').length < 10} className={boton}>
-              {cargando ? <Loader2 className="w-5 h-5 animate-spin" /> : <MessageCircle className="w-5 h-5" />} Enviarme el código
-            </button>
-          </div>
-        )}
-
-        {paso === 'codigo' && (
-          <div className="space-y-3">
-            {resumen}
-            <label className="block text-sm font-medium text-gray-700">Código que te llegó por WhatsApp</label>
-            <input value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6 números" className={cn(input, 'text-center text-2xl tracking-[0.4em] font-semibold')} />
-            <button onClick={verificar} disabled={cargando || codigo.length !== 6} className={boton}>{cargando ? <Loader2 className="w-5 h-5 animate-spin" /> : null} Verificar</button>
-            <button onClick={() => setPaso('telefono')} className="w-full text-sm text-gray-500 underline">No me llegó / cambiar número</button>
+            <button disabled={!slot} onClick={() => { setPaso('datos'); setAviso('') }} className={boton}>Continuar</button>
           </div>
         )}
 
         {paso === 'datos' && (
           <div className="space-y-3">
             {resumen}
-            {pacienteNombre ? (
-              <p className="text-gray-800">Hola <b>{pacienteNombre}</b> 👋</p>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-2">
-                  <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre" autoComplete="given-name" className={input} />
-                  <input value={apellido} onChange={(e) => setApellido(e.target.value)} placeholder="Apellido" autoComplete="family-name" className={input} />
-                </div>
-                <input value={dni} onChange={(e) => setDni(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" placeholder="DNI (opcional)" className={input} />
-              </>
-            )}
-            <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} placeholder="Motivo de la consulta (opcional)" className={input} />
-            <button onClick={reservar} disabled={cargando || (!pacienteNombre && (nombre.trim().length < 2 || apellido.trim().length < 2))} className={boton}>
+            <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" autoComplete="name" className={input} />
+            <input value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="Celular (ej: 249 4123456)" className={input} />
+            {verMotivo
+              ? <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} placeholder="Motivo de la consulta" autoFocus className={input} />
+              : <button onClick={() => setVerMotivo(true)} className="text-sm text-brand-700 underline">Agregar el motivo (opcional)</button>}
+            <button onClick={reservar} disabled={cargando || nombre.trim().split(' ').filter(Boolean).length < 2 || telefono.replace(/\D/g, '').length < 10} className={boton}>
               {cargando ? <Loader2 className="w-5 h-5 animate-spin" /> : null} {info.requiereAprobacion ? 'Pedir el turno' : 'Reservar el turno'}
             </button>
-            {info.requiereAprobacion && <p className="text-xs text-gray-500 text-center">El consultorio confirma el turno y te avisa por WhatsApp.</p>}
           </div>
         )}
 

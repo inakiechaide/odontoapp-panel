@@ -74,6 +74,10 @@ export default function ReservasOnlineCard() {
         </div>
       </div>
 
+      {(dentists ?? []).filter((d: any) => f.dentistIds.includes(d.id) && !d.schedules?.some((x: any) => x.activo)).map((d: any) => (
+        <p key={d.id} className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{dentistName(d)} no tiene horarios de atención cargados, así que no va a mostrar turnos. Cargalos en Profesionales.</p>
+      ))}
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {num('duracionMin', 'Duración del turno', 'min')}
         {num('anticipacionHoras', 'Anticipación mínima', 'horas')}
@@ -86,6 +90,7 @@ export default function ReservasOnlineCard() {
           <input type="checkbox" disabled={!esAdmin} checked={f.requiereAprobacion} onChange={(e) => set('requiereAprobacion', e.target.checked)} className="mt-0.5 w-4 h-4 rounded" />
           <span>El consultorio aprueba cada pedido <span className="text-gray-500">(recomendado: el horario queda reservado y lo confirmás desde Inicio)</span></span>
         </label>
+        {!f.requiereAprobacion && <p className="text-xs text-amber-800 ml-6">Sin aprobación, el turno queda confirmado apenas lo piden. Revisá igual los turnos nuevos en la agenda.</p>}
         <label className="flex items-start gap-2 text-sm text-gray-700">
           <input type="checkbox" disabled={!esAdmin} checked={f.soloPacientes} onChange={(e) => set('soloPacientes', e.target.checked)} className="mt-0.5 w-4 h-4 rounded" />
           <span>Solo pacientes que ya están cargados <span className="text-gray-500">(por su WhatsApp)</span></span>
@@ -97,7 +102,7 @@ export default function ReservasOnlineCard() {
       </label>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3">
-        <p className="text-xs text-gray-500 flex items-start gap-1.5 max-w-md"><ShieldCheck className="w-4 h-4 text-green-600 shrink-0" /> Cada paciente confirma su WhatsApp con un código, puede tener un solo pedido pendiente y hay un máximo de pedidos por día. Si el enlace se difunde donde no querías, cambialo.</p>
+        <p className="text-xs text-gray-500 flex items-start gap-1.5 max-w-md"><ShieldCheck className="w-4 h-4 text-green-600 shrink-0" /> Cada celular puede tener un solo pedido pendiente, hay pocos pedidos por conexión y un máximo por día. No hace falta que el WhatsApp esté conectado: el paciente ve todo en pantalla. Si el enlace se difunde donde no querías, cambialo.</p>
         {esAdmin && <button onClick={() => guardar()} disabled={saving} className="px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700 disabled:opacity-50">{saving ? 'Guardando…' : 'Guardar'}</button>}
       </div>
     </div>
