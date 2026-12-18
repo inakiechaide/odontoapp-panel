@@ -21,6 +21,7 @@ export type Turno = {
   patientNombre: string
   status: AppointmentStatus
   duracionMin?: number
+  onlineEstado?: string | null
 }
 
 export type Bloqueo = { id: string; start: string; end: string; motivo: string | null }
@@ -328,7 +329,7 @@ function Column({
               style={{ top, height, left: `calc(${t.col * widthPct}% + ${compact ? 1 : 2}px)`, width: `calc(${widthPct}% - ${compact ? 2 : 4}px)` }}
               title={compact ? `${t.patientNombre} · ${formatTime(t.start)}–${formatTime(t.end)}` : undefined}
             >
-              <p className="font-semibold truncate">{nombre}</p>
+              <p className="font-semibold truncate">{t.onlineEstado === 'SOLICITADO' && <span title="Pedido por internet, falta aprobar" className="inline-block w-2 h-2 rounded-full bg-amber-500 mr-1 align-middle" />}{nombre}</p>
               {!bajo && !compact && <p className="opacity-80">{formatTime(t.start)}{resize?.id === t.id ? ` · ${resize.dur} min` : ''}</p>}
               {movible && !compact && onResizeAppointment && (
                 <div onMouseDown={(e) => empezarResize(e, t)} onClick={(e) => e.stopPropagation()} draggable={false} onDragStart={(e) => { e.preventDefault(); e.stopPropagation() }}

@@ -1,4 +1,5 @@
 'use client'
+import { PedidosOnline } from '@/components/agenda/PedidosOnline'
 import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useEffect, useState } from 'react'
@@ -140,6 +141,8 @@ export default function DashboardPage() {
           </select>
         )}
       </div>
+
+      <PedidosOnline />
 
       {/* Indicadores */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">

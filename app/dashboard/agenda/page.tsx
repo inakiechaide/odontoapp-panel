@@ -40,6 +40,7 @@ function rangeFrom(dentists: DentistItem[]): { startHour: number; endHour: numbe
 }
 
 import { MiniCalendario, ListaEspera } from '@/components/agenda/PanelAgenda'
+import { PedidosOnline } from '@/components/agenda/PedidosOnline'
 
 export default function AgendaPage() {
   const qc = useQueryClient()
@@ -223,6 +224,7 @@ export default function AgendaPage() {
         </div>
       </div>
 
+      <PedidosOnline />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_272px] lg:gap-3 lg:items-start space-y-3 lg:space-y-0">
       <div className="bg-white rounded-xl border border-gray-300 overflow-hidden min-w-0">
         <div className="flex items-center justify-between gap-2 px-2 sm:px-3 py-2 border-b border-gray-200">

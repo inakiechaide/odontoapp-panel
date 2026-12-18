@@ -11,6 +11,7 @@ import ClinicDataCard from '@/components/settings/ClinicDataCard'
 import TemplatesCard from '@/components/settings/TemplatesCard'
 import FeriadosCard from '@/components/settings/FeriadosCard'
 import PrimerosPasos from '@/components/settings/PrimerosPasos'
+import ReservasOnlineCard from '@/components/settings/ReservasOnlineCard'
 import { useUIStore } from '@/stores/ui.store'
 
 interface WAStatus {
@@ -62,6 +63,7 @@ export default function ConfiguracionPage() {
       <PrimerosPasos />
       <div id="consultorio" className="scroll-mt-20"><ClinicDataCard /></div>
       <div id="feriados" className="scroll-mt-20"><FeriadosCard /></div>
+      <div id="turnos-online" className="scroll-mt-20"><ReservasOnlineCard /></div>
       <TemplatesCard />
 
       {/* WhatsApp */}
