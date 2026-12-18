@@ -11,6 +11,7 @@ const spectral = Spectral({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://odontoapp-panel.vercel.app'),
   title: 'OdontoApp — Panel Administrativo',
   description: 'Sistema de gestión odontológica para AMBA',
   icons: { icon: '/favicon.ico' },
