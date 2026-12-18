@@ -25,6 +25,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es-AR" suppressHydrationWarning>
+      <head>
+        {/* Abre la conexión con el servidor mientras carga la página: el primer dato llega antes */}
+        {process.env.NEXT_PUBLIC_API_URL && <link rel="preconnect" href={new URL(process.env.NEXT_PUBLIC_API_URL).origin} crossOrigin="anonymous" />}
+      </head>
       <body className={`${inter.className} ${spectral.variable} antialiased`}>
         <Providers>{children}</Providers>
       </body>

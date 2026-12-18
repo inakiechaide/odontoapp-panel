@@ -143,3 +143,22 @@
     color: #64748b;
   }
 }
+
+/* ── Celular: nada de scroll lateral ───────────────────────────
+   1) iPhone agranda la página al tocar un campo con letra menor a 16 px y queda corrida
+      hacia el costado: en celular los campos usan 16 px.
+   2) Si algún elemento se pasa del ancho, se recorta en vez de mover toda la página. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+@supports (overflow-x: clip) {
+  html, body { overflow-x: clip; }
+}

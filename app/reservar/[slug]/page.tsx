@@ -20,9 +20,9 @@ export default function ReservarPage() {
   const [error, setError] = useState('')
   const [paso, setPaso] = useState<Paso>('turno')
   const [dentistId, setDentistId] = useState('')
-  const [dias, setDias] = useState<string[] | null>(null)
+  const [disp, setDisp] = useState<Record<string, { start: string; hora: string }[]> | null>(null)
+  const dias = useMemo(() => (disp ? Object.keys(disp).sort() : null), [disp])
   const [dia, setDia] = useState<Date | undefined>()
-  const [horarios, setHorarios] = useState<{ start: string; hora: string }[] | null>(null)
   const [slot, setSlot] = useState<{ start: string; hora: string } | null>(null)
   const [telefono, setTelefono] = useState('')
   const [nombre, setNombre] = useState('')
@@ -36,21 +36,28 @@ export default function ReservarPage() {
   useEffect(() => {
     publicApi(`/reservas/${slug}`).then((d) => {
       setInfo(d)
-      if (d.profesionales?.length === 1) setDentistId(d.profesionales[0].id)
+      if (d.profesionales?.length === 1) {
+        setDentistId(d.profesionales[0].id)
+        if (d.disponibilidad) mostrar(d.disponibilidad)
+        else cargarDisponibilidad(d.profesionales[0].id)
+      }
     }).catch((e) => setError(e.message))
-  }, [slug])
+  }, [slug]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!dentistId) return
-    setDias(null); setDia(undefined); setHorarios(null); setSlot(null)
-    publicApi<string[]>(`/reservas/${slug}/dias?dentistId=${dentistId}`).then((d) => { setDias(d); if (d.length) setDia(new Date(`${d[0]}T12:00:00`)) }).catch((e) => { setDias([]); setAviso(e.message) })
-  }, [dentistId, slug])
+  function mostrar(v: Record<string, { start: string; hora: string }[]>) {
+    setDisp(v)
+    const primero = Object.keys(v).sort()[0]
+    setDia(primero ? new Date(`${primero}T12:00:00`) : undefined)
+  }
+  const cargarDisponibilidad = (id: string) =>
+    publicApi(`/reservas/${slug}/disponibilidad?dentistId=${id}`).then(mostrar).catch((e) => { setDisp({}); setAviso(e.message) })
 
-  useEffect(() => {
-    if (!dia || !dentistId) return
-    setHorarios(null); setSlot(null)
-    publicApi(`/reservas/${slug}/horarios?dentistId=${dentistId}&fecha=${ymd(dia)}`).then(setHorarios).catch((e) => { setHorarios([]); setAviso(e.message) })
-  }, [dia, dentistId, slug])
+  function elegirProfesional(id: string) {
+    if (id === dentistId) return
+    setDentistId(id); setDisp(null); setDia(undefined); setSlot(null)
+    cargarDisponibilidad(id)
+  }
+  const horarios = dia && disp ? disp[ymd(dia)] ?? [] : null
 
   const disponibles = useMemo(() => new Set(dias ?? []), [dias])
   const prof = info?.profesionales?.find((p: any) => p.id === dentistId)
@@ -64,7 +71,7 @@ export default function ReservarPage() {
       const r = await publicApi(`/reservas/${slug}/reservar`, { dentistId, fechaHora: slot!.start, nombre, telefono, motivo, website })
       setResultado(r); setPaso('listo'); window.scrollTo({ top: 0 })
     } catch (e: any) {
-      if (/ocupar/.test(e.message)) { setSlot(null); setPaso('turno'); setDia((d) => d && new Date(d)) }
+      if (/ocupar/.test(e.message)) { setSlot(null); setPaso('turno'); cargarDisponibilidad(dentistId) }
       throw e
     }
   })
@@ -133,7 +140,7 @@ export default function ReservarPage() {
                 <p className="text-sm font-medium text-gray-700">Profesional</p>
                 <div className="grid gap-2">
                   {info.profesionales.map((p: any) => (
-                    <button key={p.id} onClick={() => setDentistId(p.id)} className={cn('text-left px-4 py-3 rounded-xl border', dentistId === p.id ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:bg-gray-50')}>
+                    <button key={p.id} onClick={() => elegirProfesional(p.id)} className={cn('text-left px-4 py-3 rounded-xl border', dentistId === p.id ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:bg-gray-50')}>
                       <p className="font-medium text-gray-900">{p.nombre}</p>
                       {p.especialidad && <p className="text-xs text-gray-500">{p.especialidad}</p>}
                     </button>
@@ -149,7 +156,7 @@ export default function ReservarPage() {
                 ) : (
                   <div className="flex justify-center">
                     <DayPicker
-                      mode="single" locale={es} weekStartsOn={1} selected={dia} onSelect={setDia}
+                      mode="single" locale={es} weekStartsOn={1} selected={dia} onSelect={(d) => { setDia(d); setSlot(null) }}
                       fromDate={new Date(`${dias[0]}T12:00:00`)} toDate={new Date(`${dias[dias.length - 1]}T12:00:00`)}
                       disabled={(d) => !disponibles.has(ymd(d))}
                       classNames={{

@@ -344,7 +344,18 @@ function Liquidacion() {
         {isLoading ? <SkeletonRows rows={3} /> : !filas.length ? (
           <EmptyState icon={Wallet} titulo="Sin cobros asociados a profesionales" texto="Se calculan con los cobros hechos al terminar un turno. Cargá el porcentaje de honorarios de cada uno en Profesionales." />
         ) : (
-          <table className="w-full text-sm">
+          <>
+          <ul className="md:hidden divide-y divide-gray-100">
+            {filas.map((f) => (
+              <li key={f.dentistId} className="px-4 py-3">
+                <div className="flex justify-between gap-2"><span className="font-medium text-gray-900">{f.nombre}</span><span className="font-semibold text-gray-900">{f.honorarios != null ? money(f.honorarios) : '—'}</span></div>
+                <p className="text-xs text-gray-500">Cobrado {money(f.cobrado)} · {f.cobros} cobros · {f.porcentaje != null ? `${f.porcentaje}%` : <Link href="/dashboard/odontologos" className="text-brand-700 underline">cargar %</Link>}</p>
+              </li>
+            ))}
+            <li className="px-4 py-2.5 text-sm flex justify-between text-gray-500"><span>Sin turno asociado</span><span>{money(data?.sinProfesional ?? 0)}</span></li>
+            <li className="px-4 py-2.5 text-sm flex justify-between font-semibold"><span>Total cobrado</span><span>{money(data?.total ?? 0)}</span></li>
+          </ul>
+          <table className="hidden md:table w-full text-sm">
             <thead><tr className="border-b border-gray-100 bg-gray-50 text-xs text-gray-500 uppercase">
               <th className="text-left px-4 py-2.5">Profesional</th><th className="text-right px-3 py-2.5 hidden sm:table-cell">Cobros</th>
               <th className="text-right px-3 py-2.5">Cobrado</th><th className="text-right px-3 py-2.5">%</th><th className="text-right px-4 py-2.5">Honorarios</th>
@@ -365,6 +376,7 @@ function Liquidacion() {
               <tr><td className="px-4 py-2.5 font-semibold text-gray-900">Total cobrado</td><td className="hidden sm:table-cell" /><td className="px-3 py-2.5 text-right font-semibold">{money(data?.total ?? 0)}</td><td /><td className="px-4 py-2.5 text-right font-semibold">{money(filas.reduce((a, f) => a + (f.honorarios ?? 0), 0))}</td></tr>
             </tfoot>
           </table>
+          </>
         )}
       </div>
     </div>
