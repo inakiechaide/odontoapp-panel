@@ -193,7 +193,7 @@ function Column({
   })
 
   return (
-    <div className={cn('flex-1 border-r border-gray-300 last:border-r-0', compact ? 'min-w-0' : 'min-w-[120px]', today && 'bg-brand-50/40')}>
+    <div className={cn('flex-1 border-r border-gray-300 last:border-r-0', compact ? 'min-w-0' : 'min-w-[100px]', today && 'bg-brand-50/40')}>
       <div
         className={cn('text-center border-b border-gray-300 sticky top-0 bg-white z-20 flex flex-col items-center justify-center', compact ? 'px-0.5' : 'px-2', today && 'bg-brand-50')}
         style={{ height: compact ? HEADER_HEIGHT_COMPACT : HEADER_HEIGHT }}

@@ -308,7 +308,7 @@ function CajaPeriodo() {
               <div className="flex items-end gap-1 h-36">
                 {dias.map(([d, v]) => (
                   <div key={d} className="flex-1 min-w-[6px] flex flex-col items-center gap-1 group" title={`${format(new Date(`${d}T12:00:00`), 'EEE d/MM', { locale: es })}: ${money(v.ingresos)}`}>
-                    <div className="w-full rounded-t bg-brand-500/80 group-hover:bg-brand-600" style={{ height: `${Math.max(2, (v.ingresos / maxDia) * 120)}px` }} />
+                    <div className="w-full max-w-[48px] rounded-t bg-brand-500/80 group-hover:bg-brand-600" style={{ height: `${Math.max(2, (v.ingresos / maxDia) * 120)}px` }} />
                     {dias.length <= 16 && <span className="text-[10px] text-gray-500">{d.slice(8, 10)}</span>}
                   </div>
                 ))}

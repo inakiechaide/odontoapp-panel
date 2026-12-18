@@ -84,7 +84,7 @@ export default function ImprimirHistoriaPage() {
         )}
 
         <Seccion titulo="Odontograma actual">
-          <Odontogram value={odo} readOnly compacto />
+          <div className="odo-print [&_button]:hidden [&_details]:hidden" style={{ zoom: 0.78 }}><Odontogram value={odo} readOnly compacto /></div>
         </Seccion>
 
         <Seccion titulo="Plan de tratamiento">

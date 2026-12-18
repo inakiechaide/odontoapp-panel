@@ -8,6 +8,7 @@ import api from '@/lib/api'
 import { edad, formatDate, formatDateTime } from '@/lib/utils'
 import { usePatient } from '@/hooks/useData'
 import { Odontogram, type OdontogramMark } from '@/components/odontogram/Odontogram'
+import { diffOdontograma } from '@/components/patients/OdontogramaTab'
 import { SkeletonBlock } from '@/components/ui/Skeleton'
 import { BarraImprimir, Hoja, Membrete, Papel } from '@/components/print/Membrete'
 
@@ -33,8 +34,16 @@ export default function ImprimirOdontogramaPage() {
           {(p as any).dni && <p><span className="text-gray-500">DNI:</span> {(p as any).dni}</p>}
           {e != null && <p><span className="text-gray-500">Edad:</span> {e} años</p>}
         </section>
-        <Odontogram value={marks} readOnly />
+        <div className="odo-print [&_button]:hidden [&_details]:hidden" style={{ zoom: 0.78 }}><Odontogram value={marks} readOnly /></div>
         <p className="mt-4 text-xs text-gray-500">Rojo: existente o realizado. Azul: a realizar.</p>
+        {marks.length > 0 && (
+          <section className="mt-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 border-b border-gray-200 pb-1 mb-2">Detalle por pieza</h2>
+            <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+              {diffOdontograma([], marks).map((d, i) => <li key={i}><b className="font-mono">{d.diente}</b> · {d.texto}</li>)}
+            </ul>
+          </section>
+        )}
         <div className="mt-14 grid grid-cols-2 gap-10 text-sm text-center">
           <div />
           <div className="border-t border-gray-400 pt-2">Firma y sello del profesional</div>
