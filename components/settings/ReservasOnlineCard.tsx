@@ -70,7 +70,8 @@ export default function ReservasOnlineCard() {
       </div>
 
       {problema
-        ? <p className="flex items-start gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> El enlace todavía no funciona. {problema}</p>
+        ? <p className="flex items-start gap-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> <span className="flex-1">El enlace todavía no funciona. {problema}</span>
+            {!f.activo && esAdmin && <button onClick={() => set('activo', true)} className="shrink-0 px-3 py-1 bg-brand-600 text-white rounded-lg text-sm font-medium">Activar</button>}</p>
         : <p className="flex items-center gap-2 text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2"><CheckCircle2 className="w-4 h-4" /> Funcionando: los pacientes ya pueden pedir turno con este enlace.{saving ? ' Guardando…' : ''}</p>}
 
       <div className="flex flex-wrap items-center gap-2 bg-gray-50 rounded-lg px-3 py-2">
