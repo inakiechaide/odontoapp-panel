@@ -22,6 +22,7 @@ interface Dentist {
   matricula: string | null
   especialidad: string | null
   colorAgenda: string | null
+  porcentajeHonorarios?: string | number | null
   user: { id: string; nombre: string; apellido: string; email: string; active: boolean }
   schedules: Schedule[]
 }
@@ -59,6 +60,7 @@ export default function OdontologosPage() {
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
   const [matricula, setMatricula] = useState('')
+  const [honorarios, setHonorarios] = useState('')
   const [especialidad, setEspecialidad] = useState('')
   const [color, setColor] = useState(COLORES[0])
   const [dias, setDias] = useState<DiaForm[]>(() => Array.from({ length: 7 }, diaVacio))
@@ -72,7 +74,7 @@ export default function OdontologosPage() {
 
   function abrirNuevo() {
     setEditing(null)
-    setNombre(''); setApellido(''); setMatricula(''); setEspecialidad(''); setColor(COLORES[0])
+    setNombre(''); setApellido(''); setMatricula(''); setEspecialidad(''); setColor(COLORES[0]); setHonorarios('')
     // Lun-Vie por defecto activos 9-18
     setDias(Array.from({ length: 7 }, (_, i) => {
       const d = diaVacio()
@@ -86,6 +88,7 @@ export default function OdontologosPage() {
     setEditing(d)
     setNombre(d.user.nombre); setApellido(d.user.apellido)
     setMatricula(d.matricula ?? ''); setEspecialidad(d.especialidad ?? '')
+    setHonorarios(d.porcentajeHonorarios != null ? String(Number(d.porcentajeHonorarios)) : '')
     setColor(d.colorAgenda ?? COLORES[0])
     const base = Array.from({ length: 7 }, diaVacio)
     for (const s of d.schedules) {
@@ -116,6 +119,7 @@ export default function OdontologosPage() {
         matricula: matricula || undefined,
         especialidad: especialidad || undefined,
         colorAgenda: color,
+        porcentajeHonorarios: honorarios === '' ? null : honorarios,
         schedules,
       }
       if (editing) return api.put(`/dentists/${editing.id}`, body)
@@ -299,6 +303,10 @@ export default function OdontologosPage() {
                 <div>
                   <label className="text-sm font-medium text-gray-700 block mb-1">Especialidad</label>
                   <input value={especialidad} onChange={(e) => setEspecialidad(e.target.value)} className={`${input} w-full`} placeholder="Ortodoncia" />
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-700 block mb-1">Honorarios (% de lo cobrado)</label>
+                  <input value={honorarios} onChange={(e) => setHonorarios(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" className={`${input} w-full`} placeholder="Ej: 40" />
                 </div>
               </div>
 

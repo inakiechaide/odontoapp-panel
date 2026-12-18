@@ -5,10 +5,11 @@ import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 // Presupuestos y cuenta corriente del paciente
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Printer, Trash2, Check, X, Ban, Pencil, Wallet, FileText, RotateCcw } from 'lucide-react'
+import { Plus, Printer, Trash2, Check, X, Ban, Pencil, Wallet, FileText, RotateCcw, Send } from 'lucide-react'
+import { usePatient } from '@/hooks/useData'
 import { toast } from 'sonner'
 import api from '@/lib/api'
-import { cn, formatDate, formatDateTime, money, MEDIOS_PAGO, TIPOS_MOVIMIENTO } from '@/lib/utils'
+import { abrirWhatsApp, cn, formatDate, formatDateTime, money, MEDIOS_PAGO, TIPOS_MOVIMIENTO, waLink } from '@/lib/utils'
 import { useTreatmentsCatalog } from '@/hooks/useCatalog'
 
 export interface BudgetItemDraft {
@@ -29,6 +30,11 @@ interface Budget {
   total: string
   validoHasta: string | null
   aceptadoAt: string | null
+  condiciones?: string | null
+  formaPago?: string | null
+  descuento?: string | null
+  aceptadoPor?: string | null
+  aceptadoCanal?: string | null
   createdAt: string
   items: { id: string; treatmentId: string | null; planItemId?: string | null; descripcion: string; dientes: number[]; cantidad: number; precioUnitario: string; subtotal: string }[]
 }
@@ -77,9 +83,13 @@ export function BudgetEditor({
   const [cuotas, setCuotas] = useState(budget?.cuotas ?? 1)
   const [validoHasta, setValidoHasta] = useState(budget?.validoHasta?.slice(0, 10) ?? '')
   const [notas, setNotas] = useState(budget?.notas ?? '')
+  const [condiciones, setCondiciones] = useState(budget?.condiciones ?? 'Los valores pueden actualizarse si el presupuesto vence. Los tratamientos de varias sesiones se abonan según el avance. Ante cambios en el diagnóstico durante el tratamiento, se informará antes de continuar.')
+  const [formaPago, setFormaPago] = useState(budget?.formaPago ?? '')
+  const [descuento, setDescuento] = useState(budget?.descuento ? String(Number(budget.descuento)) : '')
   const [saving, setSaving] = useState(false)
 
-  const total = items.reduce((a, i) => a + n(i.precioUnitario) * (i.cantidad || 1), 0)
+  const subtotalItems = items.reduce((a, i) => a + n(i.precioUnitario) * (i.cantidad || 1), 0)
+  const total = Math.max(0, subtotalItems - (n(descuento) || 0))
   const setItem = (idx: number, patch: Partial<BudgetItemDraft>) => setItems((p) => p.map((it, i) => (i === idx ? { ...it, ...patch } : it)))
 
   function elegirDesc(idx: number, desc: string) {
@@ -98,6 +108,9 @@ export function BudgetEditor({
       cuotas,
       validoHasta: validoHasta || null,
       notas,
+      condiciones,
+      formaPago,
+      descuento: n(descuento) || 0,
       items: items.filter((i) => i.descripcion.trim()).map((i) => ({
         treatmentId: i.treatmentId || null,
         planItemId: i.planItemId || null,
@@ -162,7 +175,11 @@ export function BudgetEditor({
             <p className="text-xs text-gray-400">El precio se completa con el del catálogo y lo podés cambiar para este paciente.</p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-gray-100 pt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 border-t border-gray-100 pt-4">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Descuento ($)</label>
+              <input value={descuento} onChange={(e) => setDescuento(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" className={input} placeholder="0" />
+            </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Cuotas</label>
               <input type="number" min={1} max={48} value={cuotas} onChange={(e) => setCuotas(Math.max(1, parseInt(e.target.value) || 1))} className={input} />
@@ -173,13 +190,24 @@ export function BudgetEditor({
             </div>
             <div className="text-right">
               <p className="text-xs text-gray-500">Total</p>
+              {n(descuento) > 0 && <p className="text-xs text-gray-500">Subtotal {money(subtotalItems)} − {money(n(descuento))}</p>}
               <p className="text-2xl font-bold text-gray-900">{money(total)}</p>
               {cuotas > 1 && <p className="text-xs text-gray-500">{cuotas} cuotas de {money(total / cuotas)}</p>}
             </div>
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Forma de pago</label>
+              <input value={formaPago} onChange={(e) => setFormaPago(e.target.value)} className={input} placeholder="Ej: 50% al inicio y saldo al terminar. Efectivo 10% off." />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Notas para el paciente</label>
+              <input value={notas} onChange={(e) => setNotas(e.target.value)} className={input} placeholder="Ej: incluye controles, no incluye placas" />
+            </div>
+          </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Notas para el paciente</label>
-            <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} className={cn(input, 'resize-none')} placeholder="Ej: incluye controles, no incluye placas" />
+            <label className="block text-xs text-gray-500 mb-1">Condiciones</label>
+            <textarea value={condiciones} onChange={(e) => setCondiciones(e.target.value)} rows={3} className={cn(input, 'resize-none')} />
           </div>
         </div>
         <div className="flex justify-end gap-2 px-6 py-4 border-t border-gray-200">
@@ -255,6 +283,20 @@ export function CuentaTab({ patientId }: { patientId: string }) {
   const [editor, setEditor] = useState<{ budget?: Budget | null } | null>(null)
   const [pagoAbierto, setPagoAbierto] = useState(false)
 
+  const { data: paciente } = usePatient(patientId)
+  async function enviarPresupuesto(b: Budget) {
+    try {
+      await abrirWhatsApp(async () => {
+        const { token } = (await api.post(`/budgets/${b.id}/link`)).data
+        const url = `${window.location.origin}/presupuesto/${token}`
+        const wa = waLink((paciente as any)?.telefonoWhatsapp, `Hola ${(paciente as any)?.nombre ?? ''}! Te paso el presupuesto N° ${b.numero} por ${money(b.total)}. Podés verlo y aceptarlo desde acá: ${url}`)
+        if (!wa) { await navigator.clipboard?.writeText(url).catch(() => {}); toast.success('Enlace copiado (el paciente no tiene WhatsApp cargado)') }
+        return wa
+      })
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'No se pudo generar el enlace')
+    }
+  }
   const { data: budgets } = useQuery<Budget[]>({
     queryKey: ['patient-budgets', patientId],
     queryFn: async () => (await api.get(`/patients/${patientId}/budgets`)).data,
@@ -349,6 +391,9 @@ export function CuentaTab({ patientId }: { patientId: string }) {
                     {formatDate(b.createdAt)} · {b.items.length} ítem{b.items.length !== 1 ? 's' : ''}
                     {b.validoHasta ? ` · válido hasta ${formatDate(b.validoHasta)}` : ''}
                   </p>
+                  {b.estado === 'ACEPTADO' && b.aceptadoCanal === 'ENLACE' && (
+                    <p className="text-xs text-green-700">Aceptado por {b.aceptadoPor ?? 'el paciente'} desde el enlace{b.aceptadoAt ? ` el ${formatDate(b.aceptadoAt)}` : ''}</p>
+                  )}
                 </div>
                 <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium border', ESTADO_COLORS[b.estado])}>{ESTADO_LABEL[b.estado]}</span>
                 <div className="flex items-center gap-1">
@@ -363,6 +408,9 @@ export function CuentaTab({ patientId }: { patientId: string }) {
                   )}
                   {b.estado !== 'ACEPTADO' && (
                     <button onClick={() => setEditor({ budget: b })} title="Editar" className="p-1.5 text-gray-400 hover:text-gray-700"><Pencil className="w-4 h-4" /></button>
+                  )}
+                  {b.estado === 'PENDIENTE' && (
+                    <button onClick={() => enviarPresupuesto(b)} title="Enviar por WhatsApp para que lo acepte" className="flex items-center gap-1 px-2 py-1 text-xs text-green-800 border border-green-300 rounded-lg hover:bg-green-50"><Send className="w-3.5 h-3.5" /> Enviar</button>
                   )}
                   <a href={`/imprimir/presupuesto/${b.id}`} target="_blank" rel="noreferrer" title="Imprimir / PDF" className="p-1.5 text-gray-400 hover:text-gray-700"><Printer className="w-4 h-4" /></a>
                   {b.estado !== 'ACEPTADO' && (

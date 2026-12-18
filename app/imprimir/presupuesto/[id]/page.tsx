@@ -88,6 +88,12 @@ export default function ImprimirPresupuestoPage() {
             ))}
           </tbody>
           <tfoot>
+            {Number(b.descuento ?? 0) > 0 && (
+              <>
+                <tr><td colSpan={4} className="pt-4 text-right text-gray-600">Subtotal</td><td className="pt-4 text-right">{money(total + Number(b.descuento))}</td></tr>
+                <tr><td colSpan={4} className="text-right text-gray-600">Descuento</td><td className="text-right">− {money(b.descuento)}</td></tr>
+              </>
+            )}
             <tr>
               <td colSpan={4} className="pt-4 text-right font-semibold">Total</td>
               <td className="pt-4 text-right text-lg font-bold">{money(total)}</td>
@@ -98,13 +104,26 @@ export default function ImprimirPresupuestoPage() {
           </tfoot>
         </table>
 
-        {b.notas && <p className="mt-6 text-sm text-gray-700 whitespace-pre-wrap"><b>Notas:</b> {b.notas}</p>}
+        {(b.formaPago || b.notas) && (
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            {b.formaPago && <div><p className="text-xs uppercase tracking-wide text-gray-500 mb-0.5">Forma de pago</p><p className="text-gray-800 whitespace-pre-wrap">{b.formaPago}</p></div>}
+            {b.notas && <div><p className="text-xs uppercase tracking-wide text-gray-500 mb-0.5">Notas</p><p className="text-gray-800 whitespace-pre-wrap">{b.notas}</p></div>}
+          </div>
+        )}
+        {b.condiciones && (
+          <div className="mt-5 text-xs text-gray-600"><p className="uppercase tracking-wide text-gray-500 mb-0.5">Condiciones</p><p className="whitespace-pre-wrap leading-relaxed">{b.condiciones}</p></div>
+        )}
+        {b.estado === 'ACEPTADO' && b.aceptadoAt && (
+          <p className="mt-5 text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2 print:bg-white">
+            Aceptado{b.aceptadoPor ? ` por ${b.aceptadoPor}` : ''}{b.aceptadoDni ? ` (DNI ${b.aceptadoDni})` : ''} el {formatDate(b.aceptadoAt)}{b.aceptadoCanal === 'ENLACE' ? ', desde el enlace enviado al paciente' : ''}.
+          </p>
+        )}
 
         <div className="mt-16 grid grid-cols-2 gap-10 text-sm text-center">
           <div className="border-t border-gray-400 pt-2">Firma y aclaración del paciente</div>
           <div className="border-t border-gray-400 pt-2">Firma y sello del profesional</div>
         </div>
-        <p className="mt-6 text-xs text-gray-400">Los valores pueden actualizarse si el tratamiento no se inicia dentro del período de validez.</p>
+
       </div>
     </div>
   )

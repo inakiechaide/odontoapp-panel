@@ -8,7 +8,7 @@ import type { Patient, Conversation, Message, InventoryItem } from '@/types'
 // ═══════════════════════════════════════════════
 
 export function usePatients(filters: {
-  q?: string; obraSocial?: string; page?: number; limit?: number
+  q?: string; obraSocial?: string; page?: number; limit?: number; filtro?: string; orden?: string
 } = {}) {
   return useQuery({
     queryKey: ['patients', 'list', filters],

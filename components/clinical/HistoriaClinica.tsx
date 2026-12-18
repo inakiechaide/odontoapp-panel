@@ -6,7 +6,7 @@ import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 // comparación antes/después), estudios y consentimientos. Nada se edita ni se borra:
 // las evoluciones se anulan con motivo y se aclaran con adendas.
 import { useMemo, useRef, useState } from 'react'
-import { Plus, Ban, MessageSquarePlus, Camera, ShieldCheck, Clock, FileText, Send, Images, Columns2 } from 'lucide-react'
+import { Plus, Ban, MessageSquarePlus, Camera, ShieldCheck, Clock, FileText, Send, Images, Columns2, Printer } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { abrirWhatsApp, cn, formatDate, formatDateTime, waLink } from '@/lib/utils'
@@ -45,6 +45,9 @@ export function HistoriaClinica({ patient }: { patient: any }) {
             {v.label}
           </button>
         ))}
+        <a href={`/imprimir/historia/${patient.id}`} target="_blank" rel="noreferrer" className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border border-gray-300 text-gray-600 hover:bg-gray-50">
+          <Printer className="w-3.5 h-3.5" /> Historia clínica en PDF
+        </a>
       </div>
       {vista === 'evolucion' && <Evoluciones patientId={patient.id} />}
       {vista === 'imagenes' && <Imagenes patientId={patient.id} />}
