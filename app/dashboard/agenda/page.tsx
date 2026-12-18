@@ -85,6 +85,45 @@ export default function AgendaPage() {
     staleTime: 30_000,
   })
 
+  // Vista semana: los 7 días en una sola consulta; además deja cargado cada día para la vista día
+  const wsStr = ymd(startOfWeek(agendaDate, { weekStartsOn: 1 }))
+  const pedirSemana = async (dentistId: string, desde: string) => {
+    const r = (await api.get('/appointments/agenda-range', { params: { dentistId, desde, dias: 7 } })).data as any[]
+    const base = new Date(`${desde}T12:00:00`)
+    r.forEach((a, i) => qc.setQueryData(['agenda', dentistId, ymd(addDays(base, i))], a))
+    return r
+  }
+  const semanaActiva = !todos && view === 'week' && !!selectedDentistId
+  const { data: semana, isLoading: cargandoSemana } = useQuery({
+    queryKey: ['agenda', 'range', selectedDentistId, wsStr],
+    queryFn: () => pedirSemana(selectedDentistId!, wsStr),
+    enabled: semanaActiva,
+    staleTime: 30_000,
+  })
+  // Vista "Todos": deja listos el día anterior y el siguiente
+  useEffect(() => {
+    if (!todos) return
+    const t = setTimeout(() => {
+      for (const k of [-1, 1]) {
+        const d = ymd(addDays(agendaDate, k))
+        qc.prefetchQuery({ queryKey: ['agenda', 'all', d], queryFn: async () => (await api.get('/appointments/agenda-all', { params: { date: d } })).data, staleTime: 30_000 })
+      }
+    }, 800)
+    return () => clearTimeout(t)
+  }, [todos, dayStr]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Deja lista la semana siguiente y la anterior para que navegar sea instantáneo
+  useEffect(() => {
+    if (!selectedDentistId || todos) return
+    const t = setTimeout(() => {
+      for (const k of [-7, 7]) {
+        const d = ymd(addDays(new Date(`${wsStr}T12:00:00`), k))
+        qc.prefetchQuery({ queryKey: ['agenda', 'range', selectedDentistId, d], queryFn: () => pedirSemana(selectedDentistId!, d), staleTime: 30_000 })
+      }
+    }, 800)
+    return () => clearTimeout(t)
+  }, [selectedDentistId, wsStr, todos]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const { startHour, endHour } = useMemo(
     () => rangeFrom(todos ? dentists : selected ? [selected] : []),
     [todos, dentists, selected],
@@ -107,10 +146,11 @@ export default function AgendaPage() {
       return [{ key: dayStr, date: agendaDate, dentistId: selectedDentistId, ...dayTitle(agendaDate) }]
     }
     const ws = startOfWeek(agendaDate, { weekStartsOn: 1 })
-    return eachDayOfInterval({ start: ws, end: endOfWeek(agendaDate, { weekStartsOn: 1 }) }).map((d) => ({
+    return eachDayOfInterval({ start: ws, end: endOfWeek(agendaDate, { weekStartsOn: 1 }) }).map((d, i) => ({
       key: d.toISOString(), date: d, dentistId: selectedDentistId, ...dayTitle(d),
+      agenda: semana?.[i], cargando: cargandoSemana,
     }))
-  }, [todos, dentists, agendaAll, selectedDentistId, view, agendaDate, dayStr])
+  }, [todos, dentists, agendaAll, selectedDentistId, view, agendaDate, dayStr, semana, cargandoSemana])
 
   const refrescar = () => {
     qc.invalidateQueries({ queryKey: ['agenda'] })

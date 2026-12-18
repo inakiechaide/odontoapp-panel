@@ -33,7 +33,8 @@ export interface AgendaColumn {
   title: string
   subtitle?: string
   color?: string | null
-  agenda?: any // si viene precargada (vista "Todos"), no se vuelve a pedir
+  agenda?: any // si viene precargada (vista "Todos" o semana), no se vuelve a pedir
+  cargando?: boolean // la trae la página (semana en una sola consulta): la columna no pide nada
 }
 
 export interface SlotTarget {
@@ -136,9 +137,10 @@ function Column({
   hideEmptyWeekends?: boolean
   compact?: boolean
 } & Omit<AgendaGridProps, 'columns' | 'startHour' | 'endHour' | 'granularity' | 'hideEmptyWeekends' | 'compact'>) {
-  const fetched = useAgenda(col.agenda ? '' : col.dentistId, col.date)
+  const externo = !!col.agenda || col.cargando !== undefined
+  const fetched = useAgenda(externo ? '' : col.dentistId, col.date)
   const agenda = col.agenda ?? fetched.data
-  const isLoading = !col.agenda && fetched.isLoading
+  const isLoading = externo ? !!col.cargando && !col.agenda : fetched.isLoading
   const [dragOver, setDragOver] = useState<string | null>(null)
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
   const hoverTimer = useRef<any>(null)
