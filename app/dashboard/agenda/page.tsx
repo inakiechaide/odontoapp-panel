@@ -39,6 +39,8 @@ function rangeFrom(dentists: DentistItem[]): { startHour: number; endHour: numbe
   return { startHour, endHour: Math.max(endHour, startHour + 1) }
 }
 
+import { MiniCalendario, ListaEspera } from '@/components/agenda/PanelAgenda'
+
 export default function AgendaPage() {
   const qc = useQueryClient()
   const { selectedDentistId, setSelectedDentistId, agendaView, setAgendaView, agendaDate: rawDate, setAgendaDate, openModal, user } = useUIStore()
@@ -149,6 +151,18 @@ export default function AgendaPage() {
     }
   }
 
+  const onResizeAppointment = async (apptId: string, duracionMin: number) => {
+    try {
+      await api.put(`/appointments/${apptId}`, { duracionMin })
+      toast.success(`Duración: ${duracionMin} min`)
+      refrescar()
+    } catch (e: any) {
+      const msg = e?.response?.data?.message
+      toast.error(Array.isArray(msg) ? msg.join(' · ') : msg || 'No se pudo cambiar la duración (¿se pisa con otro turno?)')
+      refrescar()
+    }
+  }
+
   const onBlockClick = async (b: Bloqueo) => {
     if (!(await confirmar({ titulo: 'Quitar bloqueo', mensaje: `¿Quitar el bloqueo${b.motivo ? ` "${b.motivo}"` : ''}? El horario vuelve a quedar libre.`, aceptar: 'Quitar' }))) return
     try {
@@ -209,7 +223,8 @@ export default function AgendaPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-300 overflow-hidden">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_272px] lg:gap-3 lg:items-start space-y-3 lg:space-y-0">
+      <div className="bg-white rounded-xl border border-gray-300 overflow-hidden min-w-0">
         <div className="flex items-center justify-between gap-2 px-2 sm:px-3 py-2 border-b border-gray-200">
           <div className="flex items-center gap-0.5 sm:gap-2 min-w-0">
             <button onClick={() => mover(-1)} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Anterior"><ChevronLeft className="w-5 h-5 text-gray-700" /></button>
@@ -249,6 +264,7 @@ export default function AgendaPage() {
             onAppointmentClick={(id) => openModal('appointment-detail', { appointmentId: id })}
             onDropAppointment={onDropAppointment}
             onBlockClick={onBlockClick}
+            onResizeAppointment={isMobile ? undefined : onResizeAppointment}
           />
         )}
 
@@ -263,8 +279,14 @@ export default function AgendaPage() {
             <span className="w-2.5 h-2.5 rounded-sm border border-gray-300" style={{ background: 'repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6 2px,#d1d5db 2px,#d1d5db 4px)' }} /> Bloqueado
           </span>
           <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-red-500" /> Ahora</span>
-          {!isMobile && <span className="text-gray-400">· Arrastrá un turno para reprogramarlo</span>}
+          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-50 border-l-2 border-emerald-300" /> Libre</span>
+          {!isMobile && <span className="text-gray-400">· Arrastrá un turno para reprogramarlo o su borde inferior para cambiar la duración</span>}
         </div>
+      </div>
+      <aside className="space-y-3">
+        <div className="hidden lg:block"><MiniCalendario fecha={agendaDate} onChange={setAgendaDate} /></div>
+        <ListaEspera />
+      </aside>
       </div>
     </div>
   )

@@ -64,7 +64,7 @@ export function NewAppointmentModal() {
   const [hora, setHora] = useState(prefill.hora)
   const [duracionMin, setDuracionMin] = useState(30)
   const [tipoTratamiento, setTipoTratamiento] = useState('')
-  const [motivoConsulta, setMotivoConsulta] = useState('')
+  const [motivoConsulta, setMotivoConsulta] = useState<string>(md?.prefillMotivo ?? '')
   const [enviarConfirmacion, setEnviarConfirmacion] = useState(!!prefillPatient?.telefonoWhatsapp || !prefillPatient)
   const [sobreturno, setSobreturno] = useState(false)
 
@@ -171,6 +171,10 @@ export function NewAppointmentModal() {
         confirmado: true,
       } as any)
       toast.success('Turno creado')
+      if (md?.waitingId) {
+        await api.put(`/waiting-list/${md.waitingId}`, { status: 'ASIGNADO' }).catch(() => {})
+        queryClient.invalidateQueries({ queryKey: ['waiting-list'] })
+      }
       if (enviarConfirmacion) await mandarConfirmacion(fechaHora)
       closeModal()
     } catch (e: any) {

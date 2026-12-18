@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { format, isToday, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { Plus, Lock } from 'lucide-react'
-import { cn, formatTime, STATUS_COLORS, FREE_STATUSES, ATTENDED_STATUSES } from '@/lib/utils'
+import { Plus, Lock, AlertTriangle, Sparkles } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import api from '@/lib/api'
+import { cn, formatTime, money, STATUS_COLORS, FREE_STATUSES, ATTENDED_STATUSES } from '@/lib/utils'
 import { useAgenda } from '@/hooks/useAppointments'
 import type { AppointmentStatus } from '@/types'
 
@@ -51,6 +53,31 @@ interface AgendaGridProps {
   onAppointmentClick: (id: string) => void
   onDropAppointment: (apptId: string, t: SlotTarget) => void
   onBlockClick: (b: Bloqueo, dentistId: string) => void
+  onResizeAppointment?: (apptId: string, duracionMin: number) => void
+}
+
+// Tarjeta al pasar el mouse por un turno: motivo, alertas y saldo
+function TarjetaTurno({ id, x, y }: { id: string; x: number; y: number }) {
+  const { data } = useQuery<any>({ queryKey: ['turno-resumen', id], queryFn: async () => (await api.get(`/appointments/${id}/resumen`)).data, staleTime: 60_000 })
+  const left = Math.min(x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 290)
+  const top = Math.min(y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 220)
+  return (
+    <div className="fixed z-[60] w-72 bg-white rounded-xl border border-gray-200 shadow-xl p-3 text-sm pointer-events-none" style={{ left, top }}>
+      {!data ? <p className="text-gray-400 text-xs">Cargando…</p> : (
+        <div className="space-y-1.5">
+          <p className="font-semibold text-gray-900">{data.paciente}{data.primeraVez && <span className="ml-1.5 inline-flex items-center gap-0.5 text-[11px] font-medium text-brand-700"><Sparkles className="w-3 h-3" /> primera vez</span>}</p>
+          {(data.motivo || data.tipo) && <p className="text-gray-700">{[data.tipo, data.motivo].filter(Boolean).join(' · ')}</p>}
+          {data.alertas?.length > 0 ? (
+            <div className="flex flex-wrap gap-1">
+              {data.alertas.slice(0, 5).map((a: string) => <span key={a} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[11px]"><AlertTriangle className="w-3 h-3" />{a}</span>)}
+            </div>
+          ) : data.sinAnamnesis ? <p className="text-xs text-amber-700">Sin anamnesis cargada</p> : <p className="text-xs text-gray-500">Sin alertas clínicas</p>}
+          {data.saldo > 0 && <p className="text-xs font-medium text-red-700">Debe {money(data.saldo)}</p>}
+          {data.notas && <p className="text-xs text-gray-500 line-clamp-2">{data.notas}</p>}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function minsFromStart(iso: string, startHour: number): number {
@@ -99,7 +126,7 @@ function useNowMinutes() {
 }
 
 function Column({
-  col, hours, startHour, granularity, hideEmptyWeekends, compact, onSlotClick, onAppointmentClick, onDropAppointment, onBlockClick,
+  col, hours, startHour, granularity, hideEmptyWeekends, compact, onSlotClick, onAppointmentClick, onDropAppointment, onBlockClick, onResizeAppointment,
 }: {
   col: AgendaColumn
   hours: number[]
@@ -112,7 +139,29 @@ function Column({
   const agenda = col.agenda ?? fetched.data
   const isLoading = !col.agenda && fetched.isLoading
   const [dragOver, setDragOver] = useState<string | null>(null)
+  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
+  const hoverTimer = useRef<any>(null)
+  const [resize, setResize] = useState<{ id: string; dur: number } | null>(null)
   const now = useNowMinutes()
+
+  function empezarResize(e: React.MouseEvent, t: Turno & { s: number; e: number }) {
+    e.preventDefault(); e.stopPropagation()
+    const y0 = e.clientY
+    const base = t.e - t.s
+    let dur = base
+    setHover(null)
+    const move = (ev: MouseEvent) => {
+      const delta = Math.round(((ev.clientY - y0) / HOUR_HEIGHT) * 60 / granularity) * granularity
+      dur = Math.max(granularity, Math.min(480, base + delta))
+      setResize({ id: t.id, dur })
+    }
+    const up = () => {
+      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up)
+      setResize(null)
+      if (dur !== base) onResizeAppointment?.(t.id, dur)
+    }
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
+  }
 
   const isWeekend = col.date.getDay() === 0 || col.date.getDay() === 6
   if (hideEmptyWeekends && isWeekend) {
@@ -205,6 +254,19 @@ function Column({
           }),
         )}
 
+        {/* Horarios libres (dentro del horario de atención, desde ahora) */}
+        {!compact && (agenda?.slots ?? []).filter((sl: any) => new Date(sl.end) > now).map((sl: any) => {
+          const s = minsFromStart(sl.start, startHour)
+          const e = minsFromStart(sl.end, startHour)
+          if (e <= 0 || s >= hours.length * 60) return null
+          return (
+            <div key={sl.start} className="absolute left-0 right-0 pointer-events-none flex items-start justify-end pr-1 pt-0.5 bg-emerald-50/60 border-l-2 border-emerald-300"
+              style={{ top: Math.max(0, s) / 60 * HOUR_HEIGHT + 1, height: Math.max(8, (e - Math.max(0, s)) / 60 * HOUR_HEIGHT - 2) }}>
+              <span className="text-[10px] text-emerald-700/80 font-medium">libre</span>
+            </div>
+          )
+        })}
+
         {/* Bloqueos */}
         {bloqueos.map((b) => {
           const s = Math.max(0, minsFromStart(b.start, startHour))
@@ -232,7 +294,8 @@ function Column({
         {/* Turnos (sin agregar información: nombre y hora) */}
         {laid.map((t) => {
           const top = Math.max(0, t.s) / 60 * HOUR_HEIGHT
-          const height = Math.max(16, (t.e - t.s) / 60 * HOUR_HEIGHT - 2)
+          const dur = resize?.id === t.id ? resize.dur : t.e - t.s
+          const height = Math.max(16, dur / 60 * HOUR_HEIGHT - 2)
           const widthPct = 100 / t.cols
           const bajo = height < 34
           // En celular: nombre de pila; si comparte lugar con un sobreturno, solo iniciales
@@ -247,7 +310,14 @@ function Column({
                 e.dataTransfer.setData('text/appointment-id', t.id)
                 e.dataTransfer.effectAllowed = 'move'
               }}
-              onClick={(e) => { e.stopPropagation(); onAppointmentClick(t.id) }}
+              onClick={(e) => { e.stopPropagation(); setHover(null); onAppointmentClick(t.id) }}
+              onMouseEnter={(e) => {
+                if (compact || resize) return
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+                clearTimeout(hoverTimer.current)
+                hoverTimer.current = setTimeout(() => setHover({ id: t.id, x: r.right + 8, y: r.top }), 400)
+              }}
+              onMouseLeave={() => { clearTimeout(hoverTimer.current); setHover(null) }}
               className={cn(
                 'absolute rounded border shadow-sm transition-all overflow-hidden leading-tight z-10',
                 compact ? 'px-0.5 py-0 text-[10px]' : 'px-1.5 py-0.5 text-xs',
@@ -256,13 +326,21 @@ function Column({
                 STATUS_COLORS[t.status],
               )}
               style={{ top, height, left: `calc(${t.col * widthPct}% + ${compact ? 1 : 2}px)`, width: `calc(${widthPct}% - ${compact ? 2 : 4}px)` }}
-              title={`${t.patientNombre} · ${formatTime(t.start)}–${formatTime(t.end)}${movible ? ' · arrastrá para reprogramar' : ''}`}
+              title={compact ? `${t.patientNombre} · ${formatTime(t.start)}–${formatTime(t.end)}` : undefined}
             >
               <p className="font-semibold truncate">{nombre}</p>
-              {!bajo && !compact && <p className="opacity-80">{formatTime(t.start)}</p>}
+              {!bajo && !compact && <p className="opacity-80">{formatTime(t.start)}{resize?.id === t.id ? ` · ${resize.dur} min` : ''}</p>}
+              {movible && !compact && onResizeAppointment && (
+                <div onMouseDown={(e) => empezarResize(e, t)} onClick={(e) => e.stopPropagation()} draggable={false} onDragStart={(e) => { e.preventDefault(); e.stopPropagation() }}
+                  className="absolute left-0 right-0 bottom-0 h-2 cursor-ns-resize flex justify-center items-end pb-0.5" title="Arrastrá para cambiar la duración">
+                  <span className="w-6 h-0.5 rounded bg-current opacity-40" />
+                </div>
+              )}
             </div>
           )
         })}
+
+        {hover && <TarjetaTurno id={hover.id} x={hover.x} y={hover.y} />}
 
         {/* Línea de la hora actual */}
         {today && nowTop >= 0 && nowTop <= gridHeight && (
