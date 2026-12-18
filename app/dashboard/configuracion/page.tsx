@@ -9,6 +9,8 @@ import ChangePasswordCard from '@/components/settings/ChangePasswordCard'
 import ScheduleCard from '@/components/settings/ScheduleCard'
 import ClinicDataCard from '@/components/settings/ClinicDataCard'
 import TemplatesCard from '@/components/settings/TemplatesCard'
+import FeriadosCard from '@/components/settings/FeriadosCard'
+import PrimerosPasos from '@/components/settings/PrimerosPasos'
 import { useUIStore } from '@/stores/ui.store'
 
 interface WAStatus {
@@ -54,14 +56,16 @@ export default function ConfiguracionPage() {
   }, [dataUpdatedAt])
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-3xl">
       <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Configuración</h1>
 
-      <ClinicDataCard />
+      <PrimerosPasos />
+      <div id="consultorio" className="scroll-mt-20"><ClinicDataCard /></div>
+      <div id="feriados" className="scroll-mt-20"><FeriadosCard /></div>
       <TemplatesCard />
 
       {/* WhatsApp */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div id="whatsapp" className="bg-white rounded-xl border border-gray-200 p-6 scroll-mt-20">
         <div className="flex items-center justify-between mb-5">
           <h2 className="font-semibold text-gray-900 flex items-center gap-2">
             <svg viewBox="0 0 24 24" className="w-5 h-5 fill-green-500">

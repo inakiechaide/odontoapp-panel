@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Liquidacion } from '@/components/insurance/Liquidacion'
+import { Autorizaciones } from '@/components/insurance/Autorizaciones'
 
 const COLORES = ['#2563EB', '#16A34A', '#7C3AED', '#EA580C', '#0D9488', '#DB2777', '#D97706', '#0891B2']
 const input = 'px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
@@ -62,6 +63,16 @@ function ObrasSocialesGestion() {
     queryKey: ['obras-sociales'],
     queryFn: async () => (await api.get('/obras-sociales')).data,
   })
+
+  const [precargando, setPrecargando] = useState(false)
+  async function precargar() {
+    setPrecargando(true)
+    try {
+      const r = (await api.post('/obras-sociales-precarga')).data
+      toast.success(r.creadas ? `Se cargaron ${r.creadas} obras sociales` : 'Ya estaban todas cargadas')
+      qc.invalidateQueries({ queryKey: ['obras-sociales'] })
+    } catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo cargar') } finally { setPrecargando(false) }
+  }
 
   function abrirNuevo() {
     setEditing(null)
@@ -131,10 +142,15 @@ function ObrasSocialesGestion() {
             Gestioná las obras sociales y la cobertura de cada prestación.
           </p>
         </div>
+        <div className="flex gap-2">
+        <button onClick={precargar} disabled={precargando} className="px-3 py-2.5 border border-gray-300 rounded-xl text-sm hover:bg-gray-50 disabled:opacity-50">
+          {precargando ? 'Cargando…' : 'Cargar las más comunes'}
+        </button>
         <button onClick={abrirNuevo}
           className="flex items-center gap-2 px-4 py-2.5 bg-brand-600 text-white rounded-xl text-sm font-medium hover:bg-brand-700 whitespace-nowrap">
           <Plus className="w-4 h-4" /> Nueva obra social
         </button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -142,7 +158,9 @@ function ObrasSocialesGestion() {
       ) : !obras || obras.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-10 text-center">
           <Shield className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-500 font-medium">No hay obras sociales cargadas</p>
+          <p className="text-gray-700 font-medium">No hay obras sociales cargadas</p>
+          <p className="text-sm text-gray-500 mt-1">Cargá en un clic las más usadas (OSDE, Swiss Medical, IOMA, PAMI…) y después ajustá la cobertura de cada una.</p>
+          <button onClick={precargar} disabled={precargando} className="mt-4 px-4 py-2 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50">{precargando ? 'Cargando…' : 'Cargar las más comunes'}</button>
         </div>
       ) : (
         <div className="space-y-3">
@@ -417,18 +435,18 @@ function CoberturaPanel({ obraSocial }: { obraSocial: ObraSocial }) {
 }
 
 export default function ObrasSocialesPage() {
-  const [vista, setVista] = useState<'gestion' | 'liquidacion'>('gestion')
+  const [vista, setVista] = useState<'gestion' | 'autorizaciones' | 'liquidacion'>('gestion')
   return (
     <div className="space-y-5">
       <div className="flex gap-1 border-b border-gray-200 print:hidden">
-        {([['gestion', 'Obras sociales y cobertura'], ['liquidacion', 'Liquidación mensual']] as const).map(([v, l]) => (
+        {([['gestion', 'Cobertura'], ['autorizaciones', 'Autorizaciones'], ['liquidacion', 'Liquidación']] as const).map(([v, l]) => (
           <button key={v} onClick={() => setVista(v)}
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${vista === v ? 'border-brand-600 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
             {l}
           </button>
         ))}
       </div>
-      {vista === 'gestion' ? <ObrasSocialesGestion /> : <Liquidacion />}
+      {vista === 'gestion' ? <ObrasSocialesGestion /> : vista === 'autorizaciones' ? <Autorizaciones /> : <Liquidacion />}
     </div>
   )
 }
