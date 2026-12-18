@@ -12,9 +12,17 @@ const spectral = Spectral({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://odontoapp-panel.vercel.app'),
-  title: 'OdontoApp — Panel Administrativo',
-  description: 'Sistema de gestión odontológica para AMBA',
-  icons: { icon: '/favicon.ico' },
+  title: { default: 'OdontoApp · Gestión del consultorio', template: '%s · OdontoApp' },
+  description: 'Agenda, pacientes, historia clínica, odontograma, presupuestos y caja del consultorio en un solo lugar. Turnos por internet y recordatorios por WhatsApp.',
+  applicationName: 'OdontoApp',
+  icons: { icon: '/icon.svg' },
+  openGraph: {
+    title: 'OdontoApp · Gestión del consultorio',
+    description: 'Agenda, pacientes, historia clínica y caja del consultorio en un solo lugar.',
+    type: 'website', locale: 'es_AR', siteName: 'OdontoApp',
+  },
+  twitter: { card: 'summary_large_image' },
+  robots: { index: false, follow: false },
 }
 
 export const viewport: Viewport = {
