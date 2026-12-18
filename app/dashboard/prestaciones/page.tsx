@@ -1,4 +1,7 @@
 'use client'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { SkeletonRows } from '@/components/ui/Skeleton'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 // Catálogo de prestaciones: nombre, precio, duración y código. Los precios son
 // sugeridos: en presupuestos y cobros se pueden cambiar para cada paciente.
@@ -89,7 +92,7 @@ export default function PrestacionesPage() {
   }
 
   async function borrar(p: Prestacion) {
-    if (!window.confirm(`¿Quitar "${p.nombre}" del catálogo? Si ya se usó en pacientes u obras sociales, queda desactivada (no se borra el historial).`)) return
+    if (!(await confirmar({ titulo: `Quitar "${p.nombre}" del catálogo`, mensaje: 'Si ya se usó en pacientes u obras sociales, queda desactivada (no se borra el historial).', aceptar: 'Quitar', peligro: true }))) return
     try {
       const r = await api.delete(`/treatments/catalog/${p.id}`)
       toast.success(r.data?.desactivada ? 'Prestación desactivada (tenía historial)' : 'Prestación eliminada')
@@ -116,7 +119,7 @@ export default function PrestacionesPage() {
     const r = Number(redondeo) || 1
     const conPrecio = (data ?? []).filter((p) => p.activo && p.precioArs != null && Number(p.precioArs) > 0)
     if (!conPrecio.length) return toast.error('No hay prestaciones con precio')
-    if (!window.confirm(`¿${porc > 0 ? 'Aumentar' : 'Bajar'} ${Math.abs(porc)}% el precio de ${conPrecio.length} prestaciones (redondeando a $${r})?`)) return
+    if (!(await confirmar({ titulo: `${porc > 0 ? 'Aumentar' : 'Bajar'} ${Math.abs(porc)}% los precios`, mensaje: `Se actualizan ${conPrecio.length} prestaciones, redondeando a $${r}.`, aceptar: 'Actualizar precios' }))) return
     setSaving(true)
     let ok = 0
     for (const p of conPrecio) {
@@ -133,11 +136,11 @@ export default function PrestacionesPage() {
   const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 max-w-6xl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2"><ClipboardList className="w-5 h-5 text-brand-600" /> Prestaciones y precios</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Precios sugeridos: en cada presupuesto o cobro se pueden cambiar para ese paciente.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Prestaciones y precios</h1>
+          <p className="text-sm text-gray-500 mt-0.5">Precios sugeridos: en cada presupuesto o cobro se pueden cambiar para ese paciente.</p>
         </div>
         {puedeEditar && (
           <div className="flex gap-2">
@@ -183,9 +186,9 @@ export default function PrestacionesPage() {
 
       <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
         {isLoading ? (
-          <p className="p-8 text-center text-gray-400">Cargando…</p>
+          <SkeletonRows rows={6} />
         ) : lista.length === 0 ? (
-          <p className="p-8 text-center text-gray-400">{q ? 'Sin resultados' : 'Todavía no hay prestaciones cargadas'}</p>
+          (q ? <EmptyState titulo={`Sin resultados para "${q}"`} texto="Probá con otra palabra o con el código del nomenclador." /> : <EmptyState icon={ClipboardList} titulo="Todavía no cargaste prestaciones" texto="Cargá las prestaciones que hacés con su precio: se usan en presupuestos, plan de tratamiento y cobros." accion={<button onClick={() => abrir('nueva')} className="px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700">Nueva prestación</button>} />)
         ) : lista.map((p) => (
           <div key={p.id} className={cn('flex items-center gap-3 px-4 py-3', !p.activo && 'opacity-50')}>
             <div className="flex-1 min-w-0">

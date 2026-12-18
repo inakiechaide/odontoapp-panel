@@ -1,4 +1,5 @@
 'use client'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 // Plantillas de documentos: consentimientos, indicaciones, certificados y derivaciones
 import { useState } from 'react'
@@ -37,7 +38,7 @@ export default function TemplatesCard() {
     } finally { setSaving(false) }
   }
   async function borrar(t: DocTemplate) {
-    if (!window.confirm(`¿Quitar la plantilla "${t.nombre}"? Los documentos ya firmados no cambian.`)) return
+    if (!(await confirmar({ titulo: `Quitar la plantilla "${t.nombre}"`, mensaje: 'Los documentos ya firmados no cambian.', aceptar: 'Quitar', peligro: true }))) return
     await api.delete(`/document-templates/${t.id}`).then(refrescar).catch(() => toast.error('No se pudo quitar'))
   }
 

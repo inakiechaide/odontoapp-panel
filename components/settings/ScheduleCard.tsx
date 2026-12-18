@@ -1,4 +1,6 @@
 'use client'
+import { SkeletonBlock } from '@/components/ui/Skeleton'
+import { TimeInput } from '@/components/ui/DateTime'
 
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -88,7 +90,7 @@ export default function ScheduleCard({ dentistId = 'me', titulo }: { dentistId?:
       <p className="text-sm text-gray-400 mb-5">Configura los dias y horarios de atencion.</p>
 
       {isLoading ? (
-        <p className="text-sm text-gray-400">Cargando...</p>
+        <SkeletonBlock lines={5} />
       ) : (
         <div className="space-y-2">
           {dias.map((d) => (
@@ -97,9 +99,9 @@ export default function ScheduleCard({ dentistId = 'me', titulo }: { dentistId?:
                 <input type="checkbox" checked={d.activo} onChange={(e) => actualizar(d.diaSemana, { activo: e.target.checked })} />
                 <span className={d.activo ? 'font-medium text-gray-900' : 'text-gray-400'}>{DIAS[d.diaSemana]}</span>
               </label>
-              <input type="time" value={d.horaInicio} disabled={!d.activo} onChange={(e) => actualizar(d.diaSemana, { horaInicio: e.target.value })} className="border border-gray-200 rounded-lg px-2 py-1 disabled:opacity-40" />
+              <TimeInput value={d.horaInicio} disabled={!d.activo} onChange={(e) => actualizar(d.diaSemana, { horaInicio: e.target.value })} className="border border-gray-200 rounded-lg px-2 py-1 disabled:opacity-40" />
               <span className="text-gray-400">a</span>
-              <input type="time" value={d.horaFin} disabled={!d.activo} onChange={(e) => actualizar(d.diaSemana, { horaFin: e.target.value })} className="border border-gray-200 rounded-lg px-2 py-1 disabled:opacity-40" />
+              <TimeInput value={d.horaFin} disabled={!d.activo} onChange={(e) => actualizar(d.diaSemana, { horaFin: e.target.value })} className="border border-gray-200 rounded-lg px-2 py-1 disabled:opacity-40" />
               <select value={d.duracionSlotMin} disabled={!d.activo} onChange={(e) => actualizar(d.diaSemana, { duracionSlotMin: Number(e.target.value) })} className="border border-gray-200 rounded-lg px-2 py-1 disabled:opacity-40">
                 {DURACIONES.map((m) => (<option key={m} value={m}>{m} min</option>))}
               </select>

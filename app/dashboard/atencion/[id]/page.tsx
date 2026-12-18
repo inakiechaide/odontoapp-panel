@@ -1,4 +1,5 @@
 'use client'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 // Modo atención: todo lo que el odontólogo necesita durante el turno en una sola pantalla.
 // Alertas → odontograma y plan (tildar lo hecho hoy) → evolución (plantillas, dictado,
@@ -67,6 +68,42 @@ export default function AtencionPage() {
   const [fin, setFin] = useState<{ evolutionId: string | null } | null>(null)
   const [docs, setDocs] = useState<string | null>(null)
   const [escuchando, setEscuchando] = useState(false)
+  const [borradorListo, setBorradorListo] = useState(false)
+  const [guardadoEn, setGuardadoEn] = useState<Date | null>(null)
+  const claveBorrador = `odontoapp_atencion_${id}`
+
+  // Borrador: lo que se escribe se guarda en el dispositivo y se recupera si se cierra la pestaña
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(claveBorrador)
+      if (raw) {
+        const b = JSON.parse(raw)
+        if (b && (b.texto || b.hoy?.length || b.anest?.anestesia || b.importe || b.pago)) {
+          setTexto(b.texto ?? '')
+          setHoy(new Set(b.hoy ?? []))
+          if (b.anest) setAnest(b.anest)
+          if (b.importe) { setImporte(b.importe); setImporteTocado(true) }
+          if (b.pago) setPago(b.pago)
+          if (b.medio) setMedio(b.medio)
+          toast.info('Recuperamos lo que habías cargado en esta atención', {
+            action: { label: 'Descartar', onClick: () => { localStorage.removeItem(claveBorrador); setTexto(''); setHoy(new Set()); setAnest({ anestesia: '', carpules: '', lote: '' }); setImporte(''); setImporteTocado(false); setPago('') } },
+          })
+        }
+      }
+    } catch { /* sin almacenamiento */ }
+    setBorradorListo(true)
+  }, [claveBorrador])
+  useEffect(() => {
+    if (!borradorListo || fin) return
+    const t = setTimeout(() => {
+      try {
+        const b = { texto, hoy: Array.from(hoy), anest, importe: importeTocado ? importe : '', pago, medio, ts: Date.now() }
+        if (texto || hoy.size || anest.anestesia || b.importe || pago) { localStorage.setItem(claveBorrador, JSON.stringify(b)); setGuardadoEn(new Date()) }
+        else localStorage.removeItem(claveBorrador)
+      } catch { /* sin almacenamiento */ }
+    }, 600)
+    return () => clearTimeout(t)
+  }, [borradorListo, fin, texto, hoy, anest, importe, importeTocado, pago, medio, claveBorrador])
   const recRef = useRef<any>(null)
   const fotoRef = useRef<HTMLInputElement>(null)
 
@@ -139,10 +176,10 @@ export default function AtencionPage() {
   }
 
   async function finalizar() {
-    if (odoDirty && !window.confirm('El odontograma tiene cambios sin guardar. ¿Finalizar igual sin guardarlos?')) return
+    if (odoDirty && !(await confirmar({ titulo: 'El odontograma tiene cambios sin guardar', mensaje: 'Si finalizás ahora, esos cambios se pierden. Guardalo antes si querés conservarlos.', aceptar: 'Finalizar igual', cancelar: 'Volver', peligro: true }))) return
     if (!texto.trim() && !hechosHoy.length) return toast.error('Escribí la evolución o tildá lo que hiciste hoy')
     const sinConsent = hechosHoy.filter((i) => i.requiereConsentimiento && i.consentimiento?.estado !== 'FIRMADO')
-    if (sinConsent.length && !window.confirm(`Falta el consentimiento firmado de: ${sinConsent.map((i) => i.nombre).join(', ')}. ¿Finalizar igual?`)) return
+    if (sinConsent.length && !(await confirmar({ titulo: 'Falta consentimiento firmado', mensaje: `No está firmado el consentimiento de: ${sinConsent.map((i) => i.nombre).join(', ')}.`, aceptar: 'Finalizar igual', cancelar: 'Volver', peligro: true }))) return
     setFinalizando(true)
     try {
       const datos: Record<string, any> = {}
@@ -167,6 +204,7 @@ export default function AtencionPage() {
       refresh()
       ;['agenda', 'appointments', 'dashboard', 'caja'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
       qc.invalidateQueries({ queryKey: ['appointment', id] })
+      try { localStorage.removeItem(claveBorrador) } catch { /* */ }
       setFin(r)
     } catch (e: any) {
       const m = e?.response?.data?.message
@@ -320,7 +358,7 @@ export default function AtencionPage() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-gray-800">Evolución</p>
+                <p className="text-sm font-semibold text-gray-800">Evolución {guardadoEn && <span className="ml-1 text-[11px] font-normal text-gray-400">· borrador guardado {guardadoEn.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>}</p>
                 <button onClick={dictar} className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium', escuchando ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-100 text-gray-700 hover:bg-gray-200')}>
                   {escuchando ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />} {escuchando ? 'Detener' : 'Dictar'}
                 </button>

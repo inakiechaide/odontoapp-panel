@@ -1,13 +1,13 @@
 'use client'
 
-import { Bell, Search, Menu, X, Calendar, MessageSquare, User } from 'lucide-react'
-import { useState, useEffect, useRef } from 'react'
+import { Bell, Menu, Calendar, MessageSquare } from 'lucide-react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { useDebounce } from 'use-debounce'
 import { useUIStore } from '@/stores/ui.store'
 import { formatDate, formatTime } from '@/lib/utils'
 import api from '@/lib/api'
+import { BuscadorGlobal } from './BuscadorGlobal'
 
 function todayStr() {
   const n = new Date()
@@ -19,18 +19,12 @@ export function Header() {
   const { user, toggleMobileNav } = useUIStore()
   const [searchOpen, setSearchOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const [debounced] = useDebounce(search, 350)
   const [hoy, setHoy] = useState('')
-  const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setHoy(formatDate(new Date(), "EEEE d 'de' MMMM yyyy"))
   }, [])
 
-  useEffect(() => {
-    if (searchOpen) setTimeout(() => searchInputRef.current?.focus(), 50)
-  }, [searchOpen])
 
   // Cerrar con Escape
   useEffect(() => {
@@ -41,13 +35,6 @@ export function Header() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Búsqueda de pacientes
-  const { data: searchData, isFetching: searching } = useQuery({
-    queryKey: ['header-search', debounced],
-    queryFn: async () => (await api.get(`/patients?q=${encodeURIComponent(debounced)}&limit=8`)).data,
-    enabled: searchOpen && debounced.trim().length >= 2,
-  })
-  const resultados = searchData?.data ?? []
 
   // Conversaciones (para el contador de no leídos).
   // IMPORTANTE: misma queryKey y MISMA forma (array) que usa el inbox, para no
@@ -89,58 +76,7 @@ export function Header() {
         <div className="fixed inset-0 z-30" onClick={() => { setSearchOpen(false); setNotifOpen(false) }} aria-hidden />
       )}
 
-      {/* Búsqueda de pacientes */}
-      <div className="relative z-40">
-        <button
-          onClick={() => { setSearchOpen((v) => !v); setNotifOpen(false) }}
-          className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-          aria-label="Buscar paciente"
-        >
-          <Search className="w-5 h-5" />
-        </button>
-        {searchOpen && (
-          <div className="absolute right-0 top-full mt-2 w-[min(90vw,360px)] bg-white rounded-xl border border-gray-200 shadow-lg overflow-hidden">
-            <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100">
-              <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
-              <input
-                ref={searchInputRef}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar paciente por nombre, DNI o teléfono…"
-                className="flex-1 text-sm outline-none bg-transparent"
-              />
-              {search && (
-                <button onClick={() => setSearch('')} className="text-gray-300 hover:text-gray-500"><X className="w-4 h-4" /></button>
-              )}
-            </div>
-            <div className="max-h-80 overflow-y-auto">
-              {debounced.trim().length < 2 ? (
-                <p className="px-4 py-6 text-center text-xs text-gray-400">Escribí al menos 2 caracteres</p>
-              ) : searching ? (
-                <p className="px-4 py-6 text-center text-xs text-gray-400">Buscando…</p>
-              ) : resultados.length === 0 ? (
-                <p className="px-4 py-6 text-center text-xs text-gray-400">Sin resultados para “{debounced}”</p>
-              ) : (
-                resultados.map((p: any) => (
-                  <button
-                    key={p.id}
-                    onClick={() => goto(`/dashboard/pacientes/${p.id}`)}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 text-left"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
-                      <span className="text-xs font-bold text-brand-700">{(p.nombre?.[0] ?? '') + (p.apellido?.[0] ?? '')}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-800 truncate">{p.nombre} {p.apellido}</p>
-                      <p className="text-xs text-gray-400 truncate">{p.dni ? `DNI ${p.dni}` : ''}{p.dni && p.telefonoWhatsapp ? ' · ' : ''}{p.telefonoWhatsapp ?? ''}</p>
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      <BuscadorGlobal />
 
       {/* Notificaciones */}
       <div className="relative z-40">

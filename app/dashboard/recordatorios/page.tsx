@@ -1,4 +1,8 @@
 'use client'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { SkeletonBlock } from '@/components/ui/Skeleton'
+import { TimeInput } from '@/components/ui/DateTime'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -102,22 +106,22 @@ export default function RecordatoriosPage() {
   }
 
   const aEnviar = reenviar ? (preview?.aEnviar ?? 0) + (preview?.yaEnviados ?? 0) : preview?.aEnviar ?? 0
-  const enviarAhora = () => {
+  const enviarAhora = async () => {
     if (!preview?.whatsappConectado) return toast.error('WhatsApp no está conectado. Conectalo en Configuración.')
     if (!aEnviar) return toast.info('No hay a quién enviar')
     const cuando = dias === 0 ? 'de HOY' : 'de MAÑANA'
-    if (!window.confirm(`Se va a enviar el recordatorio a ${aEnviar} paciente${aEnviar > 1 ? 's' : ''} con turno ${cuando}.\nSe mandan de a uno, con unos segundos de pausa entre cada uno.\n\n¿Enviar ahora?`)) return
+    if (!(await confirmar({ titulo: `Enviar recordatorio a ${aEnviar} paciente${aEnviar > 1 ? 's' : ''}`, mensaje: `Turnos ${cuando}. Se mandan por WhatsApp de a uno, con unos segundos de pausa entre cada uno.`, aceptar: 'Enviar ahora' }))) return
     runMut.mutate()
   }
 
   const input = 'px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
-  if (isLoading) return <div className="p-8 text-center text-gray-400">Cargando…</div>
+  if (isLoading) return <div className="max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-4"><SkeletonBlock lines={6} /><SkeletonBlock lines={6} /></div>
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      <div className="flex items-center gap-2">
-        <Bell className="w-5 h-5 text-brand-600" />
-        <h1 className="text-xl font-bold text-gray-900">Recordatorios por WhatsApp</h1>
+    <div className="space-y-6 max-w-6xl">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Recordatorios</h1>
+        <p className="text-sm text-gray-500 mt-0.5">Avisos de turno por WhatsApp: automáticos todos los días o enviados a mano.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -126,7 +130,7 @@ export default function RecordatoriosPage() {
           <div className="bg-white rounded-xl border border-gray-200 p-5 flex items-center justify-between">
             <div>
               <p className="font-semibold text-gray-800">Envío automático diario</p>
-              <p className="text-sm text-gray-400 mt-0.5">
+              <p className="text-sm text-gray-500 mt-0.5">
                 {activo ? `Todos los días a las ${horaEnvio} se avisa a los turnos de mañana` : 'Desactivado: se envía solo con el botón'}
               </p>
               {settings?.ultimaEjecucionFecha && <p className="text-xs text-gray-400 mt-1">Último envío automático: {formatDate(settings.ultimaEjecucionFecha.slice(0, 10))}</p>}
@@ -140,7 +144,7 @@ export default function RecordatoriosPage() {
           <div className="bg-white rounded-xl border border-gray-200 p-5">
             <label className="font-semibold text-gray-800 flex items-center gap-2 mb-1"><Clock className="w-4 h-4 text-gray-400" /> Hora de envío</label>
             <p className="text-sm text-gray-400 mb-3">Si a esa hora WhatsApp está desconectado, lo vuelve a intentar cada minuto (hasta las 22 hs).</p>
-            <input type="time" value={horaEnvio} onChange={(e) => setHoraEnvio(e.target.value)} className={cn(input, 'w-40')} />
+            <TimeInput value={horaEnvio} onChange={(e) => setHoraEnvio(e.target.value)} className={cn(input, 'w-40')} />
           </div>
 
           <div className="bg-white rounded-xl border border-gray-200 p-5">
@@ -224,7 +228,7 @@ export default function RecordatoriosPage() {
       <div className="bg-white rounded-xl border border-gray-200">
         <h2 className="flex items-center gap-2 px-5 py-3 border-b border-gray-100 font-semibold text-gray-800"><History className="w-4 h-4 text-gray-400" /> Historial de envíos</h2>
         {!log?.length ? (
-          <p className="p-6 text-center text-sm text-gray-400">Todavía no hay envíos registrados</p>
+          <EmptyState icon={Bell} titulo="Todavía no se enviaron recordatorios" texto="Cuando se envíen (automáticos o con “Enviar ahora”) vas a ver acá a quién le llegó y a quién no." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[640px]">

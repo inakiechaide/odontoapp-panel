@@ -1,4 +1,6 @@
 'use client'
+import { DateInput, TimeInput } from '@/components/ui/DateTime'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -156,7 +158,7 @@ export function AppointmentDetailModal() {
       closeModal()
     } catch (e: any) {
       const msg = e?.response?.data?.message
-      if (e?.response?.status === 409 && !sobreturno && window.confirm(`${msg || 'Ese horario está ocupado.'}\n\n¿Dar el turno igual (sobreturno)?`)) {
+      if (e?.response?.status === 409 && !sobreturno && (await confirmar({ titulo: msg || 'Ese horario está ocupado', mensaje: '¿Dar el turno igual como sobreturno?', aceptar: 'Dar sobreturno' }))) {
         setBusy(false)
         return reprogramar(true)
       }
@@ -411,8 +413,8 @@ export function AppointmentDetailModal() {
               <div className="space-y-3 border-t border-gray-100 pt-4">
                 <p className="text-sm font-medium text-gray-700">Nueva fecha y hora</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <input type="date" value={rFecha} onChange={(e) => setRFecha(e.target.value)} className={input} />
-                  <input type="time" value={rHora} step={300} onChange={(e) => setRHora(e.target.value)} className={input} />
+                  <DateInput value={rFecha} onChange={(e) => setRFecha(e.target.value)} className={input} />
+                  <TimeInput value={rHora} step={300} onChange={(e) => setRHora(e.target.value)} className={input} />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <select value={rDentist} onChange={(e) => setRDentist(e.target.value)} className={input}>

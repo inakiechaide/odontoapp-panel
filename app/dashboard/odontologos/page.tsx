@@ -1,4 +1,7 @@
 'use client'
+import { SkeletonRows } from '@/components/ui/Skeleton'
+import { TimeInput } from '@/components/ui/DateTime'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -157,8 +160,8 @@ export default function OdontologosPage() {
     saveMut.mutate()
   }
 
-  function handleDelete(d: Dentist) {
-    if (confirm(`¿Dar de baja a ${d.user.nombre} ${d.user.apellido}? No se borra el historial de turnos.`)) {
+  async function handleDelete(d: Dentist) {
+    if (await confirmar({ titulo: `Dar de baja a ${d.user.nombre} ${d.user.apellido}`, mensaje: 'No se borra el historial de turnos.', aceptar: 'Dar de baja', peligro: true })) {
       delMut.mutate(d.id)
     }
   }
@@ -171,14 +174,13 @@ export default function OdontologosPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-6xl">
       {/* Encabezado */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Stethoscope className="w-5 h-5 text-brand-600" /> Odontólogos
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Profesionales
           </h1>
-          <p className="text-sm text-gray-400 mt-0.5">
+          <p className="text-sm text-gray-500 mt-0.5">
             Alta, baja y modificación. Los odontólogos activos aparecen al cargar un turno.
           </p>
         </div>
@@ -192,7 +194,7 @@ export default function OdontologosPage() {
 
       {/* Listado */}
       {isLoading ? (
-        <p className="text-sm text-gray-400">Cargando...</p>
+        <SkeletonRows rows={3} avatar />
       ) : !dentists || dentists.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-10 text-center">
           <Stethoscope className="w-10 h-10 text-gray-300 mx-auto mb-3" />
@@ -333,9 +335,9 @@ export default function OdontologosPage() {
                       <span className="w-20 text-sm font-medium text-gray-700">{DIAS_CORTO[i]} <span className="hidden sm:inline">{dia.slice(3)}</span></span>
                       {dias[i].activo ? (
                         <div className="flex items-center gap-2 flex-wrap">
-                          <input type="time" value={dias[i].horaInicio} onChange={(e) => setDiaCampo(i, 'horaInicio', e.target.value)} className={`${input} w-28`} />
+                          <TimeInput value={dias[i].horaInicio} onChange={(e) => setDiaCampo(i, 'horaInicio', e.target.value)} className={`${input} w-28`} />
                           <span className="text-gray-400 text-sm">a</span>
-                          <input type="time" value={dias[i].horaFin} onChange={(e) => setDiaCampo(i, 'horaFin', e.target.value)} className={`${input} w-28`} />
+                          <TimeInput value={dias[i].horaFin} onChange={(e) => setDiaCampo(i, 'horaFin', e.target.value)} className={`${input} w-28`} />
                           <select
                             value={dias[i].duracionSlotMin}
                             onChange={(e) => setDiaCampo(i, 'duracionSlotMin', parseInt(e.target.value, 10))}

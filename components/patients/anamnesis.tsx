@@ -1,4 +1,5 @@
 'use client'
+import { SkeletonBlock } from '@/components/ui/Skeleton'
 
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -244,7 +245,7 @@ export function AnamnesisTab({ patientId, alergiasFicha, telefono, nombre }: {
     }
   }
 
-  if (isLoading) return <div className="p-8 text-center text-gray-400">Cargando…</div>
+  if (isLoading) return <SkeletonBlock lines={8} />
   const v = data?.vigente
   const sinRevisar = v?.origen === 'PACIENTE' && v.revisada === false
 
@@ -324,7 +325,7 @@ export function AnamnesisResumen({ patientId, alergiasFicha, compacto = false }:
         <p className="text-sm font-semibold text-gray-900">Anamnesis</p>
         <a href={href} target={compacto ? "_blank" : undefined} rel="noreferrer" className="text-xs text-brand-700 hover:underline">{v ? 'Ver / actualizar' : 'Completar'}</a>
       </div>
-      {isLoading ? <p className="text-sm text-gray-400">Cargando…</p> : !v ? (
+      {isLoading ? <SkeletonBlock lines={3} /> : !v ? (
         <p className="text-sm text-red-700">No tiene anamnesis cargada.</p>
       ) : (
         <div className="space-y-2.5">

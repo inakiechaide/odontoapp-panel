@@ -1,4 +1,7 @@
 'use client'
+import { SkeletonRows } from '@/components/ui/Skeleton'
+import { DateInput } from '@/components/ui/DateTime'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Package, Plus, AlertTriangle, Search, Edit2, CalendarClock } from 'lucide-react'
@@ -79,6 +82,16 @@ export default function InventarioPage() {
     onSuccess: () => { qc.invalidateQueries({queryKey:['inventory']}); toast.success('Movimiento registrado') }
   })
 
+  async function moverStock(item: any, tipo: 'ENTRADA' | 'SALIDA') {
+    const c = await pedirTexto({
+      titulo: tipo === 'ENTRADA' ? `Ingresar stock: ${item.nombre}` : `Registrar uso: ${item.nombre}`,
+      mensaje: `Stock actual: ${item.stockActual}${item.unidad ? ` ${item.unidad}` : ''}`,
+      etiqueta: 'Cantidad', tipo: 'numero', obligatorio: true, aceptar: tipo === 'ENTRADA' ? 'Ingresar' : 'Registrar uso',
+    })
+    if (!c || !(Number(c) > 0)) return
+    moveMut.mutate({ id: item.id, tipo, cantidad: Number(c), motivo: tipo === 'ENTRADA' ? 'Reposición manual' : 'Uso clínico' })
+  }
+
   const items = (data ?? []).filter(i => i.nombre.toLowerCase().includes(search.toLowerCase()))
   const input = 'px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 w-full'
 
@@ -110,7 +123,7 @@ export default function InventarioPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-gray-900">Inventario</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Inventario</h1>
         <button onClick={()=>{ setEditing(null); resetForm(); setShowForm(true) }}
           className="flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700 transition-colors">
           <Plus className="w-4 h-4" /> Nuevo item
@@ -159,7 +172,7 @@ export default function InventarioPage() {
             <div><label className="block text-xs font-medium text-gray-600 mb-1">Stock mínimo</label><input type="number" value={form.stockMinimo} onChange={e=>setForm(f=>({...f,stockMinimo:Number(e.target.value)}))} className={input} /></div>
             <div><label className="block text-xs font-medium text-gray-600 mb-1">Proveedor</label><input value={form.proveedor} onChange={e=>setForm(f=>({...f,proveedor:e.target.value}))} className={input} /></div>
             <div><label className="block text-xs font-medium text-gray-600 mb-1">Precio unitario ($)</label><input type="number" value={form.precioUnitario} onChange={e=>setForm(f=>({...f,precioUnitario:e.target.value}))} className={input} /></div>
-            <div className="col-span-2"><label className="block text-xs font-medium text-gray-600 mb-1">Fecha de vencimiento</label><input type="date" value={form.fechaVencimiento} onChange={e=>setForm(f=>({...f,fechaVencimiento:e.target.value}))} className={input} /></div>
+            <div className="col-span-2"><label className="block text-xs font-medium text-gray-600 mb-1">Fecha de vencimiento</label><DateInput value={form.fechaVencimiento} onChange={e=>setForm(f=>({...f,fechaVencimiento:e.target.value}))} className={input} /></div>
           </div>
           <div className="flex gap-2 mt-4">
             <button onClick={()=>setShowForm(false)} className="px-4 py-2 border border-gray-300 rounded-lg text-sm">Cancelar</button>
@@ -178,7 +191,7 @@ export default function InventarioPage() {
 
       {/* Tabla */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        {isLoading ? <div className="p-8 text-center text-gray-400">Cargando...</div> : (
+        {isLoading ? <SkeletonRows rows={5} /> : (
           <>
           {/* Celular: tarjetas */}
           <ul className="md:hidden divide-y divide-gray-100">
@@ -201,8 +214,8 @@ export default function InventarioPage() {
                     )}
                   </div>
                   <div className="flex gap-1">
-                    <button onClick={()=>{ const c = prompt('Cantidad a ingresar:'); if(c) moveMut.mutate({id:item.id, tipo:'ENTRADA', cantidad:Number(c), motivo:'Reposición manual'})}} className="w-9 h-9 rounded-lg border border-green-200 text-green-700 font-bold" aria-label="Ingresar">+</button>
-                    <button onClick={()=>{ const c = prompt('Cantidad a usar:'); if(c) moveMut.mutate({id:item.id, tipo:'SALIDA', cantidad:Number(c), motivo:'Uso clínico'})}} className="w-9 h-9 rounded-lg border border-red-200 text-red-600 font-bold" aria-label="Usar">−</button>
+                    <button onClick={()=>moverStock(item, 'ENTRADA')} className="w-9 h-9 rounded-lg border border-green-200 text-green-700 font-bold" aria-label="Ingresar">+</button>
+                    <button onClick={()=>moverStock(item, 'SALIDA')} className="w-9 h-9 rounded-lg border border-red-200 text-red-600 font-bold" aria-label="Usar">−</button>
                     <button onClick={()=>startEdit(item)} className="w-9 h-9 rounded-lg border border-gray-200 text-gray-500 flex items-center justify-center" aria-label="Editar"><Edit2 className="w-4 h-4"/></button>
                   </div>
                 </li>
@@ -247,8 +260,8 @@ export default function InventarioPage() {
                     <td className="px-4 py-3 text-gray-400 text-xs hidden md:table-cell">{item.proveedor??'—'}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1 justify-end">
-                        <button onClick={()=>{ const c = prompt('Cantidad a ingresar:'); if(c) moveMut.mutate({id:item.id, tipo:'ENTRADA', cantidad:Number(c), motivo:'Reposición manual'})}} className="p-1.5 rounded hover:bg-green-50 text-green-600 text-xs font-bold">+</button>
-                        <button onClick={()=>{ const c = prompt('Cantidad a usar:'); if(c) moveMut.mutate({id:item.id, tipo:'SALIDA', cantidad:Number(c), motivo:'Uso clínico'})}} className="p-1.5 rounded hover:bg-red-50 text-red-500 text-xs font-bold">−</button>
+                        <button onClick={()=>moverStock(item, 'ENTRADA')} className="p-1.5 rounded hover:bg-green-50 text-green-600 text-xs font-bold">+</button>
+                        <button onClick={()=>moverStock(item, 'SALIDA')} className="p-1.5 rounded hover:bg-red-50 text-red-500 text-xs font-bold">−</button>
                         <button onClick={()=>startEdit(item)} className="p-1.5 rounded hover:bg-gray-100 text-gray-400"><Edit2 className="w-3.5 h-3.5"/></button>
                       </div>
                     </td>

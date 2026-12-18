@@ -1,4 +1,5 @@
 'use client'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -166,7 +167,7 @@ export function EstudiosTab({ patientId }: { patientId: string }) {
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                       <button
-                        onClick={() => { if (confirm(`¿Eliminar "${a.nombreArchivo}"?`)) delMut.mutate(a.id) }}
+                        onClick={async () => { if (await confirmar({ titulo: 'Eliminar archivo', mensaje: `¿Eliminar "${a.nombreArchivo}"? No se puede deshacer.`, aceptar: 'Eliminar', peligro: true })) delMut.mutate(a.id) }}
                         className="p-1.5 bg-white/90 rounded-lg text-gray-600 hover:text-red-600 shadow-sm" title="Eliminar">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

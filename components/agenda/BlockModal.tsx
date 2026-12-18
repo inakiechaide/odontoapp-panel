@@ -1,4 +1,5 @@
 'use client'
+import { DateInput, TimeInput } from '@/components/ui/DateTime'
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -68,11 +69,11 @@ export function BlockModal() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Desde</label>
-              <input type="date" value={desde} onChange={(e) => { setDesde(e.target.value); if (e.target.value > hasta) setHasta(e.target.value) }} className={input} />
+              <DateInput value={desde} onChange={(e) => { setDesde(e.target.value); if (e.target.value > hasta) setHasta(e.target.value) }} className={input} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Hasta</label>
-              <input type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} className={input} />
+              <DateInput value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} className={input} />
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -83,11 +84,11 @@ export function BlockModal() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Hora inicio</label>
-                <input type="time" value={horaIni} onChange={(e) => setHoraIni(e.target.value)} className={input} />
+                <TimeInput value={horaIni} onChange={(e) => setHoraIni(e.target.value)} className={input} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Hora fin</label>
-                <input type="time" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className={input} />
+                <TimeInput value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className={input} />
               </div>
             </div>
           )}

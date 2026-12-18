@@ -1,4 +1,5 @@
 'use client'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 // Imágenes y estudios del paciente, para consultar durante la atención (con visor grande)
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -100,7 +101,7 @@ export function ArchivosPaciente({ patientId }: { patientId: string }) {
         </div>
       </div>
 
-      {isLoading ? <p className="text-sm text-gray-400 py-4 text-center">Cargando…</p>
+      {isLoading ? <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-square rounded-lg" />)}</div>
         : vista === 'img' ? (
           fotos.length === 0 ? <p className="text-sm text-gray-400 py-4 text-center">Sin imágenes todavía</p> : (
             <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">

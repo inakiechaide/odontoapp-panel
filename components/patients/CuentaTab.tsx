@@ -1,4 +1,6 @@
 'use client'
+import { DateInput } from '@/components/ui/DateTime'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 // Presupuestos y cuenta corriente del paciente
 import { useState } from 'react'
@@ -167,7 +169,7 @@ export function BudgetEditor({
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Válido hasta</label>
-              <input type="date" value={validoHasta} onChange={(e) => setValidoHasta(e.target.value)} className={input} />
+              <DateInput value={validoHasta} onChange={(e) => setValidoHasta(e.target.value)} className={input} />
             </div>
             <div className="text-right">
               <p className="text-xs text-gray-500">Total</p>
@@ -275,7 +277,7 @@ export function CuentaTab({ patientId }: { patientId: string }) {
       : estado === 'PENDIENTE' && b.estado === 'ACEPTADO'
         ? 'Al volverlo a pendiente se anula el cargo en la cuenta corriente. ¿Continuar?'
         : `¿Marcar el presupuesto N° ${b.numero} como ${ESTADO_LABEL[estado].toLowerCase()}?`
-    if (!window.confirm(txt)) return
+    if (!(await confirmar({ titulo: 'Presupuesto', mensaje: txt, aceptar: 'Confirmar', peligro: estado === 'RECHAZADO' }))) return
     try {
       await api.post(`/budgets/${b.id}/estado`, { estado })
       toast.success(`Presupuesto ${ESTADO_LABEL[estado].toLowerCase()}`)
@@ -286,7 +288,7 @@ export function CuentaTab({ patientId }: { patientId: string }) {
   }
 
   async function eliminar(b: Budget) {
-    if (!window.confirm(`¿Eliminar el presupuesto N° ${b.numero}?`)) return
+    if (!(await confirmar({ titulo: `Eliminar presupuesto N° ${b.numero}`, mensaje: 'No se puede deshacer.', aceptar: 'Eliminar', peligro: true }))) return
     try {
       await api.delete(`/budgets/${b.id}`)
       toast.success('Presupuesto eliminado')
@@ -297,7 +299,7 @@ export function CuentaTab({ patientId }: { patientId: string }) {
   }
 
   async function anularMov(m: Movement) {
-    const motivo = window.prompt(`Anular ${TIPOS_MOVIMIENTO[m.tipo]?.toLowerCase() ?? 'movimiento'} de ${money(m.monto)}. Motivo:`)
+    const motivo = await pedirTexto({ titulo: `Anular ${TIPOS_MOVIMIENTO[m.tipo]?.toLowerCase() ?? 'movimiento'} de ${money(m.monto)}`, mensaje: 'Queda registrado quién y por qué lo anuló.', etiqueta: 'Motivo', obligatorio: true, aceptar: 'Anular', peligro: true })
     if (!motivo?.trim()) return
     try {
       await api.post(`/account/movements/${m.id}/anular`, { motivo: motivo.trim() })

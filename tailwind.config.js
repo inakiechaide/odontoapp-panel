@@ -11,6 +11,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // Grises de texto con más contraste (los secundarios se leen mejor)
+        gray: { 400: '#868e9c', 500: '#5f6877' },
         // Paleta clínica teal/petróleo: fresca, profesional, "odontológica"
         brand: {
           50: '#EFFAF9',

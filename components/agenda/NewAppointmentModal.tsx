@@ -1,4 +1,5 @@
 'use client'
+import { DateInput, TimeInput } from '@/components/ui/DateTime'
 import { useState, useEffect, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from 'use-debounce'
@@ -262,7 +263,7 @@ export function NewAppointmentModal() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1.5"><Calendar className="w-4 h-4 text-gray-400" /> Fecha</label>
-                  <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={input} />
+                  <DateInput value={fecha} onChange={(e) => setFecha(e.target.value)} className={input} />
                 </div>
                 <div>
                   <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1.5"><Clock className="w-4 h-4 text-gray-400" /> Duración</label>
@@ -274,7 +275,7 @@ export function NewAppointmentModal() {
 
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1.5"><Clock className="w-4 h-4 text-gray-400" /> Horario</label>
-                <input type="time" value={hora} step={300} onChange={(e) => setHora(e.target.value)} className={cn(input, 'mb-2')} />
+                <TimeInput value={hora} step={300} onChange={(e) => setHora(e.target.value)} className={cn(input, 'mb-2')} />
                 {choque && (
                   <div className={cn('mb-2 p-2.5 rounded-lg border text-sm', choque.tipo === 'turno' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-800')}>
                     <p className="flex items-start gap-1.5"><AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" /> {choque.texto}</p>

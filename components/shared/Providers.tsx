@@ -1,4 +1,6 @@
 'use client'
+import { DialogHost } from '@/components/ui/dialogs'
+import { AvisoServidor } from './AvisoServidor'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
@@ -32,6 +34,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
         <StoreHydrator />
+        <DialogHost />
+        <AvisoServidor />
         {children}
         <Toaster
           position="top-right"

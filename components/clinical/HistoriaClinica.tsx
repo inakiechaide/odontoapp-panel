@@ -1,4 +1,6 @@
 'use client'
+import { SkeletonRows } from '@/components/ui/Skeleton'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 // Historia clínica: evoluciones (con adendas, anestesia y fotos), imágenes (iniciales y
 // comparación antes/después), estudios y consentimientos. Nada se edita ni se borra:
@@ -59,8 +61,10 @@ function Evoluciones({ patientId }: { patientId: string }) {
   const { data: evs, isLoading } = useEvolutions(patientId)
   const { data: atts } = useAttachments(patientId)
   const refresh = useRefreshPatient(patientId)
-  const [texto, setTexto] = useState('')
-  const [abierto, setAbierto] = useState(false)
+  const claveEvo = `odontoapp_evo_${patientId}`
+  const [texto, setTextoRaw] = useState(() => { try { return localStorage.getItem(claveEvo) ?? '' } catch { return '' } })
+  const setTexto = (t: string) => { setTextoRaw(t); try { t ? localStorage.setItem(claveEvo, t) : localStorage.removeItem(claveEvo) } catch { /* */ } }
+  const [abierto, setAbierto] = useState(() => !!texto)
   const [verAnuladas, setVerAnuladas] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -88,7 +92,7 @@ function Evoluciones({ patientId }: { patientId: string }) {
     } finally { setSaving(false) }
   }
   async function adenda(ev: any) {
-    const t = window.prompt('Adenda (aclaración que se agrega a esta evolución; la original no cambia):')
+    const t = await pedirTexto({ titulo: 'Agregar adenda', mensaje: 'Es una aclaración que se suma a esta evolución. La original no cambia.', multilinea: true, obligatorio: true, aceptar: 'Agregar' })
     if (!t?.trim()) return
     try {
       await api.post(`/evolutions/${ev.id}/adenda`, { texto: t.trim() })
@@ -96,7 +100,7 @@ function Evoluciones({ patientId }: { patientId: string }) {
     } catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo agregar') }
   }
   async function anular(ev: any) {
-    const motivo = window.prompt('Motivo de la anulación (queda registrado):')
+    const motivo = await pedirTexto({ titulo: 'Anular evolución', mensaje: 'La evolución queda visible tachada, con el motivo.', etiqueta: 'Motivo (queda registrado)', obligatorio: true, aceptar: 'Anular', peligro: true })
     if (!motivo?.trim()) return
     try {
       await api.post(`/evolutions/${ev.id}/anular`, { motivo: motivo.trim() })
@@ -128,7 +132,7 @@ function Evoluciones({ patientId }: { patientId: string }) {
           </div>
         </div>
       )}
-      {isLoading ? <p className="p-6 text-center text-gray-400">Cargando…</p> : lista.length === 0 ? (
+      {isLoading ? <SkeletonRows rows={3} /> : lista.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-400 text-sm">Sin evoluciones registradas</div>
       ) : (
         <ol className="relative border-l-2 border-gray-200 ml-2 space-y-4">
@@ -317,7 +321,7 @@ function Consentimientos({ patient }: { patient: any }) {
       .then((wa) => { if (!wa) { navigator.clipboard?.writeText(url); toast.success('Enlace copiado') } })
   }
   async function anular(c: any) {
-    const motivo = window.prompt('Motivo de la anulación (queda registrado):')
+    const motivo = await pedirTexto({ titulo: `Anular "${c.titulo}"`, etiqueta: 'Motivo (queda registrado)', obligatorio: true, aceptar: 'Anular', peligro: true })
     if (!motivo?.trim()) return
     try { await api.post(`/consents/${c.id}/anular`, { motivo }); refresh('patient-consents', 'patient-plan') }
     catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo anular') }
@@ -330,7 +334,7 @@ function Consentimientos({ patient }: { patient: any }) {
           <Plus className="w-4 h-4" /> Nuevo consentimiento
         </button>
       </div>
-      {isLoading ? <p className="p-6 text-center text-gray-400">Cargando…</p> : !data?.length ? (
+      {isLoading ? <SkeletonRows rows={3} /> : !data?.length ? (
         <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-400 text-sm">Sin consentimientos</div>
       ) : (
         <ul className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">

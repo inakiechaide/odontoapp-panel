@@ -1,4 +1,5 @@
 'use client'
+import { SkeletonRows } from '@/components/ui/Skeleton'
 
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -94,10 +95,8 @@ export default function EquipoPage() {
     <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-            <UsersIcon className="w-5 h-5 text-indigo-500" /> Equipo
-          </h1>
-          <p className="text-sm text-gray-400">Gestioná los accesos del consultorio.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Equipo</h1>
+          <p className="text-sm text-gray-500 mt-0.5">Quiénes acceden al panel y con qué rol.</p>
         </div>
         <button onClick={() => setShowForm((v) => !v)}
           className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
@@ -151,7 +150,7 @@ export default function EquipoPage() {
       {/* Lista */}
       <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
         {isLoading ? (
-          <p className="text-sm text-gray-400 p-5">Cargando…</p>
+          <SkeletonRows rows={3} avatar />
         ) : (
           users?.map((u) => (
             <div key={u.id}>

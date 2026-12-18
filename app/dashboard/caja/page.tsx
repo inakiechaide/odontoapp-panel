@@ -1,4 +1,7 @@
 'use client'
+import { SkeletonRows } from '@/components/ui/Skeleton'
+import { DateInput } from '@/components/ui/DateTime'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useState } from 'react'
 import Link from 'next/link'
@@ -22,7 +25,7 @@ export default function CajaPage() {
   })
 
   async function anular(m: any) {
-    const motivo = window.prompt(`Anular ${TIPOS_MOVIMIENTO[m.tipo]?.toLowerCase()} de ${money(m.monto)} de ${m.patient?.nombre} ${m.patient?.apellido}. Motivo:`)
+    const motivo = await pedirTexto({ titulo: `Anular ${TIPOS_MOVIMIENTO[m.tipo]?.toLowerCase()} de ${money(m.monto)}`, mensaje: `${m.patient?.nombre ?? ''} ${m.patient?.apellido ?? ''}`.trim(), etiqueta: 'Motivo (queda registrado)', obligatorio: true, aceptar: 'Anular', peligro: true })
     if (!motivo?.trim()) return
     try {
       await api.post(`/account/movements/${m.id}/anular`, { motivo: motivo.trim() })
@@ -38,19 +41,19 @@ export default function CajaPage() {
   const porMedio: Record<string, number> = data?.porMedio ?? {}
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5 max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2"><Wallet className="w-5 h-5 text-brand-600" /> Caja diaria</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Caja</h1>
         <div className="flex items-center gap-2 print:hidden">
           <button onClick={() => setFecha(subDays(fecha, 1))} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Día anterior"><ChevronLeft className="w-5 h-5" /></button>
-          <input type="date" value={dia} onChange={(e) => e.target.value && setFecha(new Date(`${e.target.value}T12:00:00`))}
+          <DateInput value={dia} onChange={(e) => e.target.value && setFecha(new Date(`${e.target.value}T12:00:00`))}
             className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm" />
           <button onClick={() => setFecha(addDays(fecha, 1))} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="Día siguiente"><ChevronRight className="w-5 h-5" /></button>
           <button onClick={() => setFecha(new Date())} className="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-full">Hoy</button>
           <button onClick={() => window.print()} className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50" title="Imprimir"><Printer className="w-4 h-4" /></button>
         </div>
       </div>
-      <p className="text-sm text-gray-500 capitalize">{format(fecha, "EEEE d 'de' MMMM yyyy", { locale: es })}</p>
+      <p className="text-sm text-gray-500 first-letter:uppercase">{format(fecha, "EEEE d 'de' MMMM yyyy", { locale: es })}</p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="col-span-2 md:col-span-1 bg-emerald-50 border border-emerald-200 rounded-xl p-4">
@@ -70,7 +73,7 @@ export default function CajaPage() {
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-        {isLoading ? <p className="p-8 text-center text-gray-400">Cargando…</p> : movs.length === 0 ? (
+        {isLoading ? <SkeletonRows rows={4} /> : movs.length === 0 ? (
           <p className="p-8 text-center text-gray-400">No hubo movimientos este día</p>
         ) : (
           <table className="w-full text-sm min-w-[680px]">

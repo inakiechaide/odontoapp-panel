@@ -1,4 +1,5 @@
 'use client'
+import { DateInput } from '@/components/ui/DateTime'
 
 // Formulario único de paciente: se usa en "Nuevo paciente", en el alta rápida
 // desde la agenda (modo compacto) y para editar la ficha.
@@ -233,7 +234,7 @@ export function PatientForm({
             </div>
             <div>
               <label className={label}>Fecha de nacimiento</label>
-              <input type="date" value={f.fechaNacimiento} onChange={(e) => set('fechaNacimiento', e.target.value)} className={input} />
+              <DateInput value={f.fechaNacimiento} onChange={(e) => set('fechaNacimiento', e.target.value)} className={input} />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

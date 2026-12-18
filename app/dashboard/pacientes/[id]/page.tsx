@@ -1,4 +1,6 @@
 'use client'
+import { SkeletonPage } from '@/components/ui/Skeleton'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
@@ -81,7 +83,7 @@ export default function PatientDetailPage() {
       <Link href="/dashboard/pacientes" className="text-brand-600 underline">← Volver</Link>
     </div>
   )
-  if (isLoading) return <div className="p-8 text-center text-gray-400">Cargando…</div>
+  if (isLoading) return <SkeletonPage />
   if (!patient) return (
     <div className="p-8 text-center text-gray-400">
       <p className="mb-2">Paciente no encontrado</p>
@@ -96,9 +98,9 @@ export default function PatientDetailPage() {
   const wa = waLink(p.telefonoWhatsapp)
   const esRecepcion = user?.role === 'RECEPTIONIST'
 
-  const cambiarTab = (t: Tab) => {
+  const cambiarTab = async (t: Tab) => {
     if (tab === 'clinica' && odoDirty && t !== 'clinica' &&
-      !window.confirm('Tenés cambios sin guardar en el odontograma. ¿Salir igual y perderlos?')) return
+      !(await confirmar({ titulo: 'Cambios sin guardar en el odontograma', mensaje: 'Si salís ahora, se pierden.', aceptar: 'Salir sin guardar', cancelar: 'Quedarme', peligro: true }))) return
     if (t !== 'clinica') setOdoDirty(false)
     setTab(t)
     try { localStorage.setItem(tabKey, t) } catch { /* sin almacenamiento */ }

@@ -1,4 +1,5 @@
 'use client'
+import { SkeletonBlock } from '@/components/ui/Skeleton'
 
 // Presupuesto listo para imprimir o "Guardar como PDF" desde el navegador
 import { useEffect } from 'react'
@@ -23,7 +24,7 @@ export default function ImprimirPresupuestoPage() {
     if (b) document.title = `Presupuesto ${b.numero} - ${b.patient?.apellido ?? ''}`
   }, [b])
 
-  if (isLoading) return <p className="p-8 text-center text-gray-400">Cargando…</p>
+  if (isLoading) return <div className="p-8"><SkeletonBlock lines={8} /></div>
   if (isError || !b) return <p className="p-8 text-center text-gray-500">No se pudo cargar el presupuesto. Iniciá sesión en el panel y volvé a abrirlo.</p>
 
   const total = Number(b.total)

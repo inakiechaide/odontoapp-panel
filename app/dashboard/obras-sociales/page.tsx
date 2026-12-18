@@ -1,4 +1,6 @@
 'use client'
+import { SkeletonBlock, SkeletonRows } from '@/components/ui/Skeleton'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -113,20 +115,19 @@ function ObrasSocialesGestion() {
     if (!nombre.trim()) { toast.error('El nombre es obligatorio'); return }
     saveMut.mutate()
   }
-  function handleDelete(os: ObraSocial) {
-    if (confirm(`¿Dar de baja a ${os.nombre}? Los pacientes que la tengan asignada no se modifican.`)) {
+  async function handleDelete(os: ObraSocial) {
+    if (await confirmar({ titulo: `Dar de baja ${os.nombre}`, mensaje: 'Los pacientes que la tengan asignada no se modifican.', aceptar: 'Dar de baja', peligro: true })) {
       delMut.mutate(os.id)
     }
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Shield className="w-5 h-5 text-brand-600" /> Obras Sociales
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Obras sociales
           </h1>
-          <p className="text-sm text-gray-400 mt-0.5">
+          <p className="text-sm text-gray-500 mt-0.5">
             Gestioná las obras sociales y la cobertura de cada prestación.
           </p>
         </div>
@@ -137,7 +138,7 @@ function ObrasSocialesGestion() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-gray-400">Cargando...</p>
+        <SkeletonRows rows={3} />
       ) : !obras || obras.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 p-10 text-center">
           <Shield className="w-10 h-10 text-gray-300 mx-auto mb-3" />
@@ -388,7 +389,7 @@ function CoberturaPanel({ obraSocial }: { obraSocial: ObraSocial }) {
 
       {/* Listado de cobertura */}
       {isLoading ? (
-        <p className="text-xs text-gray-400 py-2">Cargando cobertura...</p>
+        <SkeletonBlock lines={2} />
       ) : !coverage || coverage.length === 0 ? (
         <p className="text-xs text-gray-400 py-2">Sin prestaciones cargadas para esta obra social.</p>
       ) : (
@@ -405,7 +406,7 @@ function CoberturaPanel({ obraSocial }: { obraSocial: ObraSocial }) {
                 {c.codigoPrestacion && <span className="text-xs text-gray-400 font-mono hidden sm:inline">{c.codigoPrestacion}</span>}
                 {c.topeAnual != null && <span className="text-xs text-gray-400 hidden md:inline">${Number(c.topeAnual).toLocaleString('es-AR')}/año</span>}
                 <button onClick={() => editarFila(c)} className="p-1 text-gray-400 hover:text-brand-600"><Pencil className="w-3.5 h-3.5" /></button>
-                <button onClick={() => { if (confirm('¿Eliminar esta prestación?')) delMut.mutate(c.id) }} className="p-1 text-gray-400 hover:text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>
+                <button onClick={async () => { if (await confirmar({ titulo: 'Eliminar esta prestación de la cobertura', aceptar: 'Eliminar', peligro: true })) delMut.mutate(c.id) }} className="p-1 text-gray-400 hover:text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
             )
           })}

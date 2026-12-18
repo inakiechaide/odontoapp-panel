@@ -1,4 +1,5 @@
 'use client'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -110,7 +111,7 @@ export default function DashboardPage() {
   async function pedirATodos() {
     const con = sinConfirmar.filter((a) => a.patient?.telefonoWhatsapp)
     if (!con.length) return toast.error('Ninguno tiene WhatsApp cargado')
-    if (!window.confirm(`¿Enviar pedido de confirmación a ${con.length} paciente${con.length > 1 ? 's' : ''}? Se mandan de a uno, con pausas.`)) return
+    if (!(await confirmar({ titulo: `¿Pedir confirmación a ${con.length} paciente${con.length > 1 ? 's' : ''}?`, mensaje: 'Se mandan por WhatsApp de a uno, con unos segundos de pausa entre cada uno.', aceptar: 'Enviar' }))) return
     setEnviando('todos')
     let ok = 0
     for (let i = 0; i < con.length; i++) {
@@ -128,8 +129,8 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-sm text-gray-500 capitalize">{format(new Date(), "EEEE d 'de' MMMM yyyy", { locale: es })}</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Inicio</h1>
+          <p className="text-sm text-gray-500 first-letter:uppercase">{format(new Date(), "EEEE d 'de' MMMM yyyy", { locale: es })}</p>
         </div>
         {!esDentista && (dentists?.length ?? 0) > 1 && (
           <select value={dentistId} onChange={(e) => elegir(e.target.value)} aria-label="Profesional"

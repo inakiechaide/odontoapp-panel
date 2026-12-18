@@ -1,4 +1,5 @@
 'use client'
+import { SkeletonBlock } from '@/components/ui/Skeleton'
 
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -168,7 +169,7 @@ export default function AiSettingsCard() {
       </div>
 
       {isLoading ? (
-        <p className="text-sm text-gray-400 p-6">Cargando…</p>
+        <div className="p-6"><SkeletonBlock lines={4} /></div>
       ) : (
         <div className="p-6 space-y-8">
           {/* MODO DEL BOT */}

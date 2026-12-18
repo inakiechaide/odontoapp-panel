@@ -11,19 +11,35 @@ import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/ui.store'
 import { clearTokens } from '@/lib/api'
 
-const navItems = [
-  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', exact: true },
-  { href: '/dashboard/agenda', icon: Calendar, label: 'Agenda' },
-  { href: '/dashboard/pacientes', icon: Users, label: 'Pacientes' },
-  { href: '/dashboard/caja', icon: Wallet, label: 'Caja' },
-  { href: '/dashboard/inbox', icon: MessageSquare, label: 'WhatsApp', badge: true },
-  { href: '/dashboard/recordatorios', icon: Bell, label: 'Recordatorios' },
-  { href: '/dashboard/inventario', icon: Package, label: 'Inventario' },
-  { href: '/dashboard/obras-sociales', icon: Shield, label: 'Obras Sociales' },
-  { href: '/dashboard/prestaciones', icon: ClipboardList, label: 'Prestaciones' },
-  { href: '/dashboard/odontologos', icon: Stethoscope, label: 'Odontólogos' },
-  { href: '/dashboard/equipo', icon: UserCog, label: 'Equipo', adminOnly: true },
-  { href: '/dashboard/configuracion', icon: Settings, label: 'Configuración' },
+type NavItem = { href: string; icon: any; label: string; exact?: boolean; badge?: boolean }
+const navGroups: { titulo: string; items: NavItem[] }[] = [
+  {
+    titulo: 'Atención',
+    items: [
+      { href: '/dashboard', icon: LayoutDashboard, label: 'Inicio', exact: true },
+      { href: '/dashboard/agenda', icon: Calendar, label: 'Agenda' },
+      { href: '/dashboard/pacientes', icon: Users, label: 'Pacientes' },
+    ],
+  },
+  {
+    titulo: 'Gestión',
+    items: [
+      { href: '/dashboard/caja', icon: Wallet, label: 'Caja' },
+      { href: '/dashboard/obras-sociales', icon: Shield, label: 'Obras sociales' },
+      { href: '/dashboard/recordatorios', icon: Bell, label: 'Recordatorios' },
+      { href: '/dashboard/inbox', icon: MessageSquare, label: 'WhatsApp', badge: true },
+      { href: '/dashboard/inventario', icon: Package, label: 'Inventario' },
+    ],
+  },
+  {
+    titulo: 'Ajustes',
+    items: [
+      { href: '/dashboard/prestaciones', icon: ClipboardList, label: 'Prestaciones' },
+      { href: '/dashboard/odontologos', icon: Stethoscope, label: 'Profesionales' },
+      { href: '/dashboard/equipo', icon: UserCog, label: 'Equipo' },
+      { href: '/dashboard/configuracion', icon: Settings, label: 'Configuración' },
+    ],
+  },
 ]
 
 export function Sidebar() {
@@ -65,25 +81,34 @@ export function Sidebar() {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-        {navItems.filter((item) => !item.adminOnly || user?.role === 'ADMIN').map((item) => {
-          const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href)
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileNavOpen(false)}
-              className={cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                isActive ? 'bg-brand-50 text-brand-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
-              )}
-              title={!sidebarOpen ? item.label : undefined}
-            >
-              <item.icon className={cn('w-5 h-5 flex-shrink-0', isActive && 'text-brand-600')} />
-              <span className={labelCls}>{item.label}</span>
-            </Link>
-          )
-        })}
+      <nav className="flex-1 p-3 overflow-y-auto">
+        {navGroups.map((g, gi) => (
+          <div key={g.titulo} className={cn(gi > 0 && 'pt-3')}>
+            <p className={cn('px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400', labelCls)}>{g.titulo}</p>
+            {gi > 0 && <div className={cn('hidden mx-3 mb-2 border-t border-gray-100', !sidebarOpen && 'lg:block')} />}
+            <div className="space-y-0.5">
+              {g.items.map((item) => {
+                const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href)
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileNavOpen(false)}
+                    className={cn(
+                      'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                      isActive ? 'bg-brand-50 text-brand-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
+                    )}
+                    title={!sidebarOpen ? item.label : undefined}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    <item.icon className={cn('w-5 h-5 flex-shrink-0', isActive && 'text-brand-600')} />
+                    <span className={labelCls}>{item.label}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
       {/* Footer */}
@@ -105,7 +130,7 @@ export function Sidebar() {
             </div>
             <div className={cn('min-w-0', labelCls)}>
               <p className="text-xs font-medium text-gray-900 truncate">{user.nombre} {user.apellido}</p>
-              <p className="text-xs text-gray-400">{user.role}</p>
+              <p className="text-xs text-gray-400">{({ ADMIN: 'Administrador', DENTIST: 'Odontólogo/a', RECEPTIONIST: 'Recepción', ASSISTANT: 'Asistente' } as Record<string, string>)[user.role] ?? user.role}</p>
             </div>
           </div>
         )}

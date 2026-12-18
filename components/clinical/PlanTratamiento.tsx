@@ -1,4 +1,6 @@
 'use client'
+import { SkeletonRows } from '@/components/ui/Skeleton'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 // Plan de tratamiento único: lo marcado "a realizar" en el odontograma + lo agregado a mano.
 // También muestra los tratamientos cargados antes (quedaron como ítems del plan).
@@ -66,7 +68,7 @@ export function PlanTratamiento({ patient, modo = 'ficha', hoy, onToggleHoy, pue
 
   async function hecho(i: PlanItem) {
     if (i.requiereConsentimiento && i.consentimiento?.estado !== 'FIRMADO' &&
-      !window.confirm('Esta prestación requiere consentimiento firmado y todavía no está. ¿Marcarla como hecha igual?')) return
+      !(await confirmar({ titulo: 'Falta el consentimiento firmado', mensaje: `${i.nombre} requiere consentimiento y todavía no está firmado. ¿Marcarla como hecha igual?`, aceptar: 'Marcar igual', peligro: true }))) return
     try {
       await api.post(`/plan/${i.id}/complete`, {})
       toast.success((i.sesionesTotal ?? 1) > (i.sesionesCompletadas ?? 0) + 1 ? 'Sesión registrada' : 'Marcado como realizado')
@@ -77,7 +79,7 @@ export function PlanTratamiento({ patient, modo = 'ficha', hoy, onToggleHoy, pue
   }
 
   async function anular(i: PlanItem) {
-    const motivo = window.prompt('¿Por qué se quita del plan? (queda registrado)')
+    const motivo = await pedirTexto({ titulo: `Quitar "${i.nombre}" del plan`, etiqueta: 'Motivo (queda registrado)', placeholder: 'Ej: el paciente prefiere otra opción', obligatorio: true, aceptar: 'Quitar', peligro: true })
     if (!motivo?.trim()) return
     try {
       await api.post(`/plan/${i.id}/anular`, { motivo })
@@ -88,7 +90,7 @@ export function PlanTratamiento({ patient, modo = 'ficha', hoy, onToggleHoy, pue
   }
 
   async function cambiarPrecio(i: PlanItem) {
-    const v = window.prompt(`Precio de "${i.nombre}"`, i.precio != null ? String(i.precio) : '')
+    const v = await pedirTexto({ titulo: `Precio de "${i.nombre}"`, etiqueta: 'Precio', tipo: 'importe', valor: i.precio != null ? String(i.precio) : '' })
     if (v === null) return
     try {
       await api.put(`/plan/${i.id}`, { precio: v })
@@ -219,7 +221,7 @@ export function PlanTratamiento({ patient, modo = 'ficha', hoy, onToggleHoy, pue
       )}
 
       {isLoading ? (
-        <p className="p-6 text-center text-gray-400 text-sm">Cargando…</p>
+        <SkeletonRows rows={3} />
       ) : (
         <>
           {abiertos.length === 0 && (

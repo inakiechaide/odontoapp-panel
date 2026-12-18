@@ -1,4 +1,5 @@
 'use client'
+import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -131,25 +132,25 @@ export default function AgendaPage() {
       const status = e?.response?.status
       const msg = e?.response?.data?.message
       if (status === 409 && !sobreturno && !String(msg ?? '').includes('bloqueado')) {
-        if (window.confirm('Ese horario ya tiene un turno. ¿Querés dar sobreturno igual?')) return reprogramar(apptId, t, true)
+        if (await confirmar({ titulo: 'Ese horario ya tiene un turno', mensaje: '¿Querés darlo igual como sobreturno?', aceptar: 'Dar sobreturno' })) return reprogramar(apptId, t, true)
         return
       }
       toast.error(Array.isArray(msg) ? msg.join(' · ') : msg || 'No se pudo reprogramar')
     }
   }
 
-  const onDropAppointment = (apptId: string, t: SlotTarget) => {
+  const onDropAppointment = async (apptId: string, t: SlotTarget) => {
     const dt = new Date(t.date)
     dt.setHours(t.hour, t.minute, 0, 0)
     const quien = dentists.find((d) => d.id === t.dentistId)
     const cambia = todos && quien ? ` con ${dentistName(quien)}` : ''
-    if (window.confirm(`¿Reprogramar el turno al ${format(dt, "EEEE d/MM 'a las' HH:mm", { locale: es })}${cambia}?`)) {
+    if (await confirmar({ titulo: 'Reprogramar turno', mensaje: `¿Pasarlo al ${format(dt, "EEEE d/MM 'a las' HH:mm", { locale: es })}${cambia}?`, aceptar: 'Reprogramar' })) {
       reprogramar(apptId, t)
     }
   }
 
   const onBlockClick = async (b: Bloqueo) => {
-    if (!window.confirm(`¿Quitar el bloqueo${b.motivo ? ` "${b.motivo}"` : ''}?`)) return
+    if (!(await confirmar({ titulo: 'Quitar bloqueo', mensaje: `¿Quitar el bloqueo${b.motivo ? ` "${b.motivo}"` : ''}? El horario vuelve a quedar libre.`, aceptar: 'Quitar' }))) return
     try {
       await api.delete(`/schedule-blocks/${b.id}`)
       toast.success('Bloqueo quitado')
@@ -183,7 +184,7 @@ export default function AgendaPage() {
       style={{ ['--agenda-h' as any]: isMobile ? 'calc(100dvh - 228px)' : 'calc(100dvh - 262px)' }}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold text-gray-900 mr-auto">Agenda</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 mr-auto">Agenda</h1>
         {!esDentista && dentists.length > 0 && (
           <select
             value={selectedDentistId ?? ''}

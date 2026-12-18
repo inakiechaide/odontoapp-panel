@@ -1,4 +1,6 @@
 'use client'
+import { SkeletonRows } from '@/components/ui/Skeleton'
+import { MonthInput } from '@/components/ui/DateTime'
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -54,7 +56,7 @@ export function Liquidacion() {
         </div>
         <div>
           <label className="block text-xs text-gray-500 mb-1">Mes</label>
-          <input type="month" value={mes} onChange={(e) => setMes(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm" />
+          <MonthInput value={mes} onChange={(e) => setMes(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm" />
         </div>
         {data?.filas?.length > 0 && (
           <div className="flex gap-2 ml-auto">
@@ -67,7 +69,7 @@ export function Liquidacion() {
       {!codigo ? (
         <p className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-400">Elegí una obra social y el mes para armar la planilla.</p>
       ) : isLoading ? (
-        <p className="p-8 text-center text-gray-400">Cargando…</p>
+        <SkeletonRows rows={5} />
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 print:border-0">
           <div className="p-4 border-b border-gray-100">

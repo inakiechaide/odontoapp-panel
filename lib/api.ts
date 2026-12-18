@@ -1,3 +1,4 @@
+import { useConexion } from './conexion'
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1'
@@ -46,8 +47,28 @@ const api: AxiosInstance = axios.create({
   timeout: 20000,
 })
 
+// Aviso de servidor lento: si un pedido tarda más de 3,5 s se muestra "Conectando con el servidor…"
+type Cfg = InternalAxiosRequestConfig & { _lento?: ReturnType<typeof setTimeout>; _esLento?: boolean; _reintentos?: number }
+function finPedido(cfg?: Cfg) {
+  if (!cfg) return
+  if (cfg._lento) clearTimeout(cfg._lento)
+  if (cfg._esLento) {
+    cfg._esLento = false
+    const st = useConexion.getState()
+    st.set({ lentas: Math.max(0, st.lentas - 1) })
+  }
+}
+
 // Inyectar token en cada request
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  const c = config as Cfg
+  if (typeof window !== 'undefined') {
+    c._lento = setTimeout(() => {
+      c._esLento = true
+      const st = useConexion.getState()
+      st.set({ lentas: st.lentas + 1 })
+    }, 3500)
+  }
   const token = getAccessToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -60,9 +81,22 @@ let isRefreshing = false
 let pendingQueue: Array<{ resolve: (v: string) => void; reject: (e: unknown) => void }> = []
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => { finPedido(res.config as Cfg); if (useConexion.getState().reintentando) useConexion.getState().set({ reintentando: false }); return res },
   async (error: AxiosError) => {
     const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+    finPedido(original as Cfg)
+
+    // Servidor dormido o sin respuesta: reintenta las consultas (GET) hasta 3 veces con más paciencia
+    const sinRespuesta = !error.response && (error.code === 'ECONNABORTED' || error.code === 'ERR_NETWORK' || error.message?.includes('timeout'))
+    const cfg = original as Cfg
+    if (sinRespuesta && cfg && (cfg.method ?? 'get').toLowerCase() === 'get' && (cfg._reintentos ?? 0) < 3) {
+      cfg._reintentos = (cfg._reintentos ?? 0) + 1
+      cfg.timeout = 60000
+      useConexion.getState().set({ reintentando: true })
+      await new Promise((r) => setTimeout(r, 2500))
+      return api(cfg)
+    }
+    if (sinRespuesta) useConexion.getState().set({ reintentando: false })
 
     if (error.response?.status === 401 && !original._retry) {
       const rf = refreshToken ?? (typeof window !== 'undefined' ? localStorage.getItem(REFRESH_KEY) : null)

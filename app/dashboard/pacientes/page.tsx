@@ -1,4 +1,5 @@
 'use client'
+import { SkeletonRows } from '@/components/ui/Skeleton'
 
 import { useState } from 'react'
 import { useDebounce } from 'use-debounce'
@@ -50,7 +51,7 @@ function RecallLista() {
         </select>
         <span className="text-gray-400">· solo pacientes sin turnos futuros</span>
       </div>
-      {isLoading ? <p className="p-8 text-center text-gray-400">Cargando…</p> : (
+      {isLoading ? <SkeletonRows rows={8} avatar /> : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white rounded-xl border border-gray-200">
             <h3 className="px-5 py-3 border-b border-gray-100 font-semibold text-gray-800 text-sm">
@@ -92,7 +93,7 @@ export default function PacientesPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-gray-900">Pacientes</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Pacientes</h1>
         <Link href="/dashboard/pacientes/nuevo" className="flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700">
           <UserPlus className="w-4 h-4" /> Nuevo paciente
         </Link>
@@ -124,7 +125,7 @@ export default function PacientesPage() {
 
           <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
             {isLoading ? (
-              <div className="p-8 text-center text-gray-400">Cargando…</div>
+              <SkeletonRows rows={8} avatar />
             ) : patients.length === 0 ? (
               <div className="p-8 text-center text-gray-400">{search || obraSocial ? 'Sin resultados' : 'No hay pacientes registrados'}</div>
             ) : (
