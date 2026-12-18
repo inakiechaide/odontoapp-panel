@@ -28,7 +28,7 @@ export default function ReservasOnlineCard() {
   // Cada cambio se guarda solo (con una pequeña espera para los números y el mensaje)
   async function guardar(nuevo: any) {
     setSaving(true)
-    try { const r = (await api.put('/reservas-online/config', nuevo)).data; qc.setQueryData(['reservas-config'], r) }
+    try { const r = (await api.put('/reservas-online/config', nuevo)).data; qc.setQueryData(['reservas-config'], r); setF((p: any) => ({ ...p, slug: r.slug, problema: r.problema })) }
     catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo guardar') } finally { setSaving(false) }
   }
   const set = (k: string, v: any, espera = 0) => {
@@ -36,10 +36,12 @@ export default function ReservasOnlineCard() {
     setF(nuevo)
     if (!esAdmin) return
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => guardar(nuevo), espera)
+    timer.current = setTimeout(() => { timer.current = null; guardar(nuevo) }, espera)
   }
   const conHorario = (dentists ?? []).filter((d: any) => f.dentistIds.includes(d.id) && d.schedules?.some((x: any) => x.activo))
-  const problema = !f.activo ? 'Está apagado: activalo arriba a la derecha.'
+  // Lo que dice el servidor manda; si todavía no respondió, se calcula acá
+  const problema = f.problema !== undefined && !saving && !timer.current ? (f.problema ? `${f.problema}.` : null)
+    : !f.activo ? 'Está apagado: activalo arriba a la derecha.'
     : !f.dentistIds.length ? 'Elegí al menos un profesional para que el enlace funcione.'
     : !conHorario.length ? 'Los profesionales elegidos no tienen horarios de atención cargados (se cargan en Profesionales).'
     : null
