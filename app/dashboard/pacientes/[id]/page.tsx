@@ -24,12 +24,12 @@ import { DocumentosModal } from '@/components/clinical/Documents'
 import { DarTurnoRapido } from '@/components/agenda/TurnoRapido'
 
 type Tab = 'resumen' | 'clinica' | 'historia' | 'anamnesis' | 'admin'
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'resumen', label: 'Resumen' },
-  { id: 'clinica', label: 'Clínica' },
-  { id: 'historia', label: 'Historia clínica' },
-  { id: 'anamnesis', label: 'Anamnesis' },
-  { id: 'admin', label: 'Administración' },
+const TABS: { id: Tab; label: string; corto: string }[] = [
+  { id: 'resumen', label: 'Resumen', corto: 'Resumen' },
+  { id: 'clinica', label: 'Clínica', corto: 'Clínica' },
+  { id: 'historia', label: 'Historia clínica', corto: 'Historia' },
+  { id: 'anamnesis', label: 'Anamnesis', corto: 'Anamnesis' },
+  { id: 'admin', label: 'Administración', corto: 'Admin.' },
 ]
 // Compatibilidad con enlaces viejos (?tab=odontograma, etc.)
 const TAB_ALIAS: Record<string, Tab> = {
@@ -185,12 +185,12 @@ export default function PatientDetailPage() {
       <AlertBanner alertas={alertas} />
 
       {/* Pestañas */}
-      <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
+      <div className="grid grid-cols-5 sm:flex sm:gap-1 border-b border-gray-200">
         {TABS.map((t) => (
-          <button key={t.id} onClick={(e) => { cambiarTab(t.id); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }}
-            className={cn('px-3.5 sm:px-5 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors',
+          <button key={t.id} onClick={() => cambiarTab(t.id)}
+            className={cn('px-0.5 sm:px-5 py-2.5 text-[12.5px] sm:text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors text-center',
               tab === t.id ? 'border-brand-600 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700')}>
-            {t.label}
+            <span className="sm:hidden">{t.corto}</span><span className="hidden sm:inline">{t.label}</span>
           </button>
         ))}
       </div>
@@ -363,7 +363,7 @@ function Administracion({ patient: p, appts }: { patient: any; appts: any[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex flex-wrap gap-1.5">
         {([['datos', 'Datos personales'], ['cuenta', 'Presupuestos y pagos'], ['turnos', `Turnos (${appts.length})`]] as const).map(([k, l]) => (
           <button key={k} onClick={() => setVista(k)}
             className={cn('px-3 py-1.5 rounded-full text-sm whitespace-nowrap border', vista === k ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-600 hover:bg-gray-50')}>

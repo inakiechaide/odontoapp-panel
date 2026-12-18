@@ -179,7 +179,37 @@ export default function InventarioPage() {
       {/* Tabla */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         {isLoading ? <div className="p-8 text-center text-gray-400">Cargando...</div> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
+          <>
+          {/* Celular: tarjetas */}
+          <ul className="md:hidden divide-y divide-gray-100">
+            {items.map((item) => {
+              const bajo = Number(item.stockActual) <= Number(item.stockMinimo)
+              const venc = vencimientoEstado(item.fechaVencimiento)
+              return (
+                <li key={item.id} className="p-4 flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-gray-800">{item.nombre}</p>
+                    <p className="text-xs text-gray-500">{CAT_LABELS[item.categoria] ?? item.categoria}{item.unidad ? ` · ${item.unidad}` : ''}</p>
+                    <p className="text-sm mt-1">
+                      Stock <b className={bajo ? 'text-red-600' : 'text-gray-800'}>{item.stockActual}</b>
+                      <span className="text-gray-400"> / mín. {item.stockMinimo}</span>
+                    </p>
+                    {item.fechaVencimiento && (
+                      <p className={cn('text-xs mt-0.5', venc === 'vencido' ? 'text-red-700 font-medium' : venc === 'por_vencer' ? 'text-amber-700 font-medium' : 'text-gray-400')}>
+                        {venc === 'vencido' ? 'Vencido' : venc === 'por_vencer' ? 'Próximo a vencer' : 'Vence'} · {fmtFecha(item.fechaVencimiento)}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex gap-1">
+                    <button onClick={()=>{ const c = prompt('Cantidad a ingresar:'); if(c) moveMut.mutate({id:item.id, tipo:'ENTRADA', cantidad:Number(c), motivo:'Reposición manual'})}} className="w-9 h-9 rounded-lg border border-green-200 text-green-700 font-bold" aria-label="Ingresar">+</button>
+                    <button onClick={()=>{ const c = prompt('Cantidad a usar:'); if(c) moveMut.mutate({id:item.id, tipo:'SALIDA', cantidad:Number(c), motivo:'Uso clínico'})}} className="w-9 h-9 rounded-lg border border-red-200 text-red-600 font-bold" aria-label="Usar">−</button>
+                    <button onClick={()=>startEdit(item)} className="w-9 h-9 rounded-lg border border-gray-200 text-gray-500 flex items-center justify-center" aria-label="Editar"><Edit2 className="w-4 h-4"/></button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
             <thead><tr className="border-b border-gray-200 bg-gray-50">
               <th className="text-left px-5 py-3 text-xs font-medium text-gray-500 uppercase">Item</th>
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase">Categoría</th>
@@ -227,6 +257,7 @@ export default function InventarioPage() {
               })}
             </tbody>
           </table></div>
+          </>
         )}
       </div>
     </div>

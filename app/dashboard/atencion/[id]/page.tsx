@@ -327,7 +327,7 @@ export default function AtencionPage() {
               </div>
               <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={5} className={cn(input, 'leading-relaxed')}
                 placeholder={hechosHoy.length ? 'Lo tildado se agrega solo. Sumá hallazgos e indicaciones…' : 'Qué se hizo, hallazgos, indicaciones…'} />
-              <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+              <div className="flex flex-wrap gap-1.5">
                 {plantillas.map((pl) => (
                   <button key={pl.nombre} onClick={() => agregarTexto(pl.texto)} className="flex-shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-medium bg-brand-50 text-brand-800 border border-brand-200">+ {pl.nombre}</button>
                 ))}

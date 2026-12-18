@@ -25,7 +25,7 @@ export function fechaEn(p: { dias?: number; meses?: number }, desde = new Date()
 export function ChipsFecha({ value, onPick, desde }: { value?: string; onPick: (fecha: string) => void; desde?: Date }) {
   const base = desde ?? new Date()
   return (
-    <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-0.5 px-0.5">
+    <div className="flex flex-wrap gap-1.5">
       {[{ label: 'Hoy' }, ...PLAZOS].map((p) => {
         const f = p.label === 'Hoy' ? ymd(base) : fechaEn(p, base)
         return (

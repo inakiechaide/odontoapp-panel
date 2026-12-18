@@ -115,6 +115,7 @@ const TW = 40, GAP = 10, MID = 20, MARGIN = 12, NUM = 16, SIL = 54, SEP = 4
 const stepX = (i: number) => MARGIN + i * (TW + GAP) + (i >= 8 ? MID : 0)
 const rowWidth = MARGIN * 2 + 16 * TW + 15 * GAP + MID
 const rowHeight = NUM + SIL + SEP + TW + 4
+const halfWidth = MARGIN * 2 + 8 * TW + 7 * GAP
 // Posición vertical del cuadro de caras dentro de la fila
 const sqTop = (apiceArriba: boolean) => (apiceArriba ? NUM + SIL + SEP : 2)
 
@@ -611,8 +612,34 @@ export function Odontogram({ value = [], onChange, readOnly = false, compacto = 
         </div>
       )}
 
+      {/* Arcadas en celular: lado derecho y lado izquierdo, uno debajo del otro (sin deslizar) */}
+      <div className="sm:hidden bg-white rounded-xl border border-gray-200 p-2 space-y-3">
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setVerTemp((v) => !v)}
+            className={cn('px-2.5 py-1 rounded-full border text-xs', mostrarTemp ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 text-gray-500')}>
+            {mostrarTemp ? 'Ocultar temporarios' : 'Ver temporarios'}
+          </button>
+        </div>
+        {([
+          ['Lado derecho del paciente', FILA_SUP.slice(0, 8), FILA_TSUP.slice(0, 8), FILA_TINF.slice(0, 8), FILA_INF.slice(0, 8)],
+          ['Lado izquierdo del paciente', FILA_SUP.slice(8), FILA_TSUP.slice(8), FILA_TINF.slice(8), FILA_INF.slice(8)],
+        ] as const).map(([titulo, sup, tsup, tinf, inf]) => (
+          <div key={titulo}>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 px-1 mb-0.5">{titulo}</p>
+            {([[sup, true, false], ...(mostrarTemp ? [[tsup, true, true], [tinf, false, true]] : []), [inf, false, false]] as [readonly number[], boolean, boolean][]).map(([fila, arriba, temp], k) => (
+              <div key={k} className={cn(temp && 'bg-slate-50/80 rounded-md', !arriba && !temp && 'border-t border-dashed border-gray-200 mt-1 pt-1')}>
+                <svg viewBox={`0 0 ${halfWidth} ${rowHeight}`} className="block w-full h-auto">
+                  {fila.map((d, i) => d ? <ToothSVG key={d} diente={d} x={stepX(i)} apiceArriba={arriba} marks={marks} onZone={(c) => aplicar(d, c)} readOnly={readOnly} /> : null)}
+                  {!temp && conectores([...fila], arriba)}
+                </svg>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
       {/* Arcadas */}
-      <div className="bg-white rounded-xl border border-gray-200 p-3 sm:p-4 overflow-x-auto">
+      <div className="hidden sm:block bg-white rounded-xl border border-gray-200 p-3 sm:p-4 overflow-x-auto">
         <div className="mx-auto" style={{ minWidth: rowWidth, maxWidth: Math.round(rowWidth * 1.35) }}>
           <div className="flex items-center justify-between text-[11px] font-medium text-gray-400 uppercase tracking-wide px-3 mb-1">
             <span>Derecha del paciente</span>

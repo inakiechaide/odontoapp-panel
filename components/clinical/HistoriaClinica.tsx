@@ -35,7 +35,7 @@ export function HistoriaClinica({ patient }: { patient: any }) {
   ]
   return (
     <div className="space-y-4">
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex flex-wrap gap-1.5">
         {VISTAS.map((v) => (
           <button key={v.id} onClick={() => setVista(v.id)}
             className={cn('px-3 py-1.5 rounded-full text-sm whitespace-nowrap border',
