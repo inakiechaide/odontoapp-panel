@@ -26,11 +26,11 @@ export default function ReservarPage() {
   // Horarios del consultorio elegido (si hay uno solo o ninguno, todos)
   const dispSede = useMemo(() => {
     if (!disp) return null
-    if (!sedeId) return disp
+    if (!sedeId || (info?.consultorios?.length ?? 0) < 2) return disp
     const o: Record<string, Slot[]> = {}
     for (const [d, l] of Object.entries(disp)) { const f = l.filter((x) => x.consultorioId === sedeId); if (f.length) o[d] = f }
     return o
-  }, [disp, sedeId])
+  }, [disp, sedeId, info])
   const dias = useMemo(() => (dispSede ? Object.keys(dispSede).sort() : null), [dispSede])
   // Al cambiar de consultorio o profesional, queda marcado el primer día con lugar
   useEffect(() => {

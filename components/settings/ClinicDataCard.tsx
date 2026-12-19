@@ -1,4 +1,5 @@
 'use client'
+import { useSedes } from '@/components/settings/FranjasEditor'
 
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -9,7 +10,7 @@ import { useClinic } from '@/hooks/useCatalog'
 import { useUIStore } from '@/stores/ui.store'
 
 const CAMPOS = [
-  ['nombre', 'Nombre del consultorio', 'Consultorio Odontológico …'],
+  ['nombre', 'Nombre (como lo ven los pacientes)', 'Ej: Consultorio Echaide'],
   ['direccion', 'Dirección', 'Calle 58 N° 1234'],
   ['localidad', 'Localidad', 'La Plata'],
   ['telefono', 'Teléfono', '+54 9 221 …'],
@@ -38,6 +39,7 @@ function achicarLogo(file: File): Promise<string> {
 }
 
 export default function ClinicDataCard() {
+  const { data: sedes } = useSedes()
   const qc = useQueryClient()
   const user = useUIStore((s) => s.user)
   const esAdmin = user?.role === 'ADMIN'
@@ -57,7 +59,7 @@ export default function ClinicDataCard() {
     setSaving(true)
     try {
       await api.put('/settings/clinic', f)
-      toast.success('Datos del consultorio guardados')
+      toast.success('Datos guardados')
       qc.invalidateQueries({ queryKey: ['clinic-settings'] })
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'No se pudieron guardar')
@@ -69,11 +71,16 @@ export default function ClinicDataCard() {
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
       <div>
-        <h2 className="font-semibold text-gray-900 flex items-center gap-2"><Building2 className="w-4 h-4 text-brand-600" /> Datos del consultorio</h2>
-        <p className="text-sm text-gray-400 mt-0.5">Aparecen en presupuestos, mensajes de WhatsApp, recordatorios y liquidaciones.</p>
+        <h2 className="font-semibold text-gray-900 flex items-center gap-2"><Building2 className="w-4 h-4 text-brand-600" /> Datos generales</h2>
+        <p className="text-sm text-gray-500 mt-0.5">Nombre, logo y contacto. Aparecen en presupuestos, mensajes de WhatsApp, recordatorios y el enlace de turnos.</p>
       </div>
+      {!!sedes?.length && (
+        <p className="text-sm text-brand-800 bg-brand-50 border border-brand-200 rounded-lg px-3 py-2">
+          Atienden en {sedes.length} {sedes.length === 1 ? 'lugar' : 'lugares'} ({sedes.map((x) => x.nombre).join(', ')}): la dirección de cada uno se carga abajo, en <a href="#consultorios" className="underline">Lugares de atención</a>.
+        </p>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {CAMPOS.map(([k, label, ph]) => (
+        {CAMPOS.filter(([k]) => !(sedes?.length && (k === 'direccion' || k === 'localidad'))).map(([k, label, ph]) => (
           <div key={k} className={k === 'recetaUrl' ? 'sm:col-span-2' : ''}>
             <label className="block text-xs font-medium text-gray-500 mb-1">{label}</label>
             <input value={f[k] ?? ''} onChange={(e) => setF((p) => ({ ...p, [k]: e.target.value }))} placeholder={ph} disabled={!esAdmin}

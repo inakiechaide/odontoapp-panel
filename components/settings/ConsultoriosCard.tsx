@@ -41,13 +41,13 @@ export default function ConsultoriosCard() {
     <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-gray-900 flex items-center gap-2"><Building2 className="w-4 h-4 text-brand-600" /> Consultorios</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Los lugares donde se atiende. Después, en cada profesional elegís en qué consultorio está cada día y horario.</p>
+          <h2 className="font-semibold text-gray-900 flex items-center gap-2"><MapPin className="w-4 h-4 text-brand-600" /> Lugares de atención (consultorios)</h2>
+          <p className="text-sm text-gray-500 mt-0.5">Solo si atienden en más de un lugar (ej: Berisso y La Plata). Después, en cada profesional elegís dónde atiende cada día y horario.</p>
         </div>
         {esAdmin && !edit && <button onClick={() => setEdit({ ...vacio })} className="flex items-center gap-1.5 px-3 py-2 bg-brand-600 text-white text-sm rounded-lg hover:bg-brand-700"><Plus className="w-4 h-4" /> Agregar consultorio</button>}
       </div>
 
-      {!sedes?.length && !edit && <p className="text-sm text-gray-500">Todavía no hay consultorios cargados. Si atienden en un solo lugar no hace falta; si son varios (ej: Berisso y La Plata), cargalos acá.</p>}
+      {!sedes?.length && !edit && <p className="text-sm text-gray-500">Si atienden en un solo lugar no hace falta cargar nada acá: se usa la dirección de Datos generales.</p>}
 
       {!!sedes?.length && (
         <ul className="divide-y divide-gray-100">

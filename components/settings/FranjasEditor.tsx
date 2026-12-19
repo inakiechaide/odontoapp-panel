@@ -45,8 +45,8 @@ export function FranjasEditor({ value, onChange, disabled }: { value: Franja[]; 
     const prev = delDia(d).map((x) => x.f)
     const ultima = prev[prev.length - 1]
     const nueva: Franja = ultima
-      ? { diaSemana: d, horaInicio: ultima.horaFin < '15:00' ? '15:00' : ultima.horaFin, horaFin: '19:00', duracionSlotMin: ultima.duracionSlotMin, sedeId: sedes?.find((s) => s.id !== ultima.sedeId)?.id ?? ultima.sedeId }
-      : { diaSemana: d, horaInicio: '09:00', horaFin: '18:00', duracionSlotMin: 30, sedeId: sedes?.[0]?.id ?? null }
+      ? { diaSemana: d, horaInicio: ultima.horaFin < '15:00' ? '15:00' : ultima.horaFin, horaFin: '19:00', duracionSlotMin: ultima.duracionSlotMin, sedeId: null }
+      : { diaSemana: d, horaInicio: '09:00', horaFin: '18:00', duracionSlotMin: 30, sedeId: (sedes?.length ?? 0) === 1 ? sedes![0].id : null }
     onChange([...value, nueva])
   }
 
@@ -78,8 +78,8 @@ export function FranjasEditor({ value, onChange, disabled }: { value: Franja[]; 
                     {haySedes && (
                       <span className="flex items-center gap-1">
                         <MapPin className="w-4 h-4 text-brand-600" />
-                        <select value={f.sedeId ?? ''} onChange={(e) => cambiar(i, { sedeId: e.target.value || null })} className={cn(input, !f.sedeId && 'border-amber-400')} aria-label="Consultorio">
-                          <option value="">Elegí consultorio…</option>
+                        <select value={f.sedeId ?? ''} onChange={(e) => cambiar(i, { sedeId: e.target.value || null })} className={cn(input, !f.sedeId && 'border-amber-500 bg-amber-50 text-amber-900')} aria-label="Consultorio">
+                          <option value="">¿Dónde atiende?</option>
                           {sedes!.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
                         </select>
                       </span>

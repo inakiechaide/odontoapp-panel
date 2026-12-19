@@ -78,7 +78,7 @@ export default function OdontologosPage() {
     setEditing(null)
     setNombre(''); setApellido(''); setMatricula(''); setEspecialidad(''); setColor(COLORES[0]); setHonorarios('')
     // Lun-Vie por defecto 9-18
-    setFranjas([1, 2, 3, 4, 5].map((d) => ({ diaSemana: d, horaInicio: '09:00', horaFin: '18:00', duracionSlotMin: 30, sedeId: sedes?.[0]?.id ?? null })))
+    setFranjas([1, 2, 3, 4, 5].map((d) => ({ diaSemana: d, horaInicio: '09:00', horaFin: '18:00', duracionSlotMin: 30, sedeId: sedes?.length === 1 ? sedes[0].id : null })))
     setModalOpen(true)
   }
 
@@ -136,7 +136,7 @@ export default function OdontologosPage() {
     }
     const err = errorFranjas(franjas.map((f) => ({ ...f, horaInicio: hhmm(f.horaInicio), horaFin: hhmm(f.horaFin) })))
     if (err) { toast.error(err); return }
-    if (sedes?.length && franjas.some((f) => !f.sedeId)) { toast.error('Elegí el consultorio de cada horario'); return }
+    if (sedes?.length && franjas.some((f) => !f.sedeId)) { toast.error('Elegí dónde atiende en cada horario (consultorio)'); return }
     saveMut.mutate()
   }
 

@@ -19,7 +19,7 @@ export default function PrimerosPasos() {
   const { data: feriados } = useQuery<any[]>({ queryKey: ['feriados', new Date().getFullYear()], queryFn: async () => (await api.get('/feriados', { params: { anio: new Date().getFullYear() } })).data })
 
   const pasos = [
-    { ok: !!(clinic?.nombre && clinic?.telefono), t: 'Datos del consultorio (nombre y teléfono)', href: '#consultorio' },
+    { ok: !!(clinic?.nombre && clinic?.telefono), t: 'Datos generales (nombre y teléfono)', href: '#consultorio' },
     { ok: !!clinic?.logoUrl, t: 'Logo para presupuestos e historia clínica', href: '#consultorio' },
     { ok: (dentists ?? []).some((d: any) => d.schedules?.some((s: any) => s.activo)), t: 'Profesionales con sus horarios de atención', href: '/dashboard/odontologos' },
     { ok: (trats ?? []).filter((t) => Number(t.precioArs ?? 0) > 0).length >= 3, t: 'Prestaciones con precio', href: '/dashboard/prestaciones' },

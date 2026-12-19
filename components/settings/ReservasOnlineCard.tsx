@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/ui.store'
 import { useDentists, dentistName } from '@/hooks/useCatalog'
 import { confirmar } from '@/components/ui/dialogs'
+import { useSedes } from '@/components/settings/FranjasEditor'
 
 const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
@@ -17,6 +18,7 @@ export default function ReservasOnlineCard() {
   const qc = useQueryClient()
   const esAdmin = useUIStore((s) => s.user?.role) === 'ADMIN'
   const { data: dentists } = useDentists()
+  const { data: sedes } = useSedes()
   const { data: cfg } = useQuery<any>({ queryKey: ['reservas-config'], queryFn: async () => (await api.get('/reservas-online/config')).data })
   const [f, setF] = useState<any>(null)
   const [saving, setSaving] = useState(false)
@@ -96,6 +98,10 @@ export default function ReservasOnlineCard() {
 
       {(dentists ?? []).filter((d: any) => f.dentistIds.includes(d.id) && !d.schedules?.some((x: any) => x.activo)).map((d: any) => (
         <p key={d.id} className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{dentistName(d)} no tiene horarios de atención cargados, así que no va a mostrar turnos. Cargalos en Profesionales.</p>
+      ))}
+
+      {(sedes?.length ?? 0) > 1 && (dentists ?? []).filter((d: any) => f.dentistIds.includes(d.id) && d.schedules?.some((x: any) => x.activo !== false && !x.sedeId)).map((d: any) => (
+        <p key={`sin-${d.id}`} className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{dentistName(d)} tiene horarios sin consultorio asignado: esos horarios no se ofrecen por internet. Asignalos en Profesionales.</p>
       ))}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
