@@ -64,6 +64,16 @@ export default function FeriadosCard() {
         <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Día del odontólogo / cierre por inventario" className={`${input} flex-1 min-w-[200px]`} />
         <button onClick={agregar} disabled={!fecha || !nombre.trim()} className="flex items-center gap-1.5 px-3 py-2 bg-brand-600 text-white text-sm rounded-lg disabled:opacity-50"><Plus className="w-4 h-4" /> Agregar día</button>
       </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-gray-500">No son feriados nacionales, pero muchos consultorios cierran:</span>
+        {[['12-24', 'Nochebuena'], ['12-31', 'Fin de año']].map(([md, n]) => {
+          const ya = feriados?.some((f) => f.fecha.slice(5, 10) === md)
+          return (
+            <button key={md} disabled={ya} onClick={async () => { try { await api.post('/feriados', { fecha: `${anio}-${md}`, nombre: n }); refrescar() } catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo agregar') } }}
+              className="px-3 py-1 rounded-full border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-40">{ya ? '✓ ' : '+ '}{n} ({md.slice(3)}/12)</button>
+          )
+        })}
+      </div>
       <Vacaciones />
     </div>
   )
