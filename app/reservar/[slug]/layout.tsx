@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     ? `Elegí día y horario y reservá tu turno online${d.profesionales.length === 1 ? ` con ${d.profesionales[0]}` : ''}${d.lugar ? ` · ${d.lugar}` : ''}. Rápido y sin llamar.`
     : 'Elegí día y horario y reservá tu turno online. Rápido y sin llamar.'
   return {
-    title,
+    title: { absolute: title },
     description,
     openGraph: { title, description, type: 'website', locale: 'es_AR', siteName: nombre },
     twitter: { card: 'summary_large_image', title, description },
