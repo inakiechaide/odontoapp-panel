@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation'
 import { DayPicker } from 'react-day-picker'
 import { es } from 'date-fns/locale'
 import { format } from 'date-fns'
-import { AlertCircle, CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Navigation } from 'lucide-react'
+import { AlertCircle, CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Loader2, MapPin, Navigation } from 'lucide-react'
 import { publicApi } from '@/lib/public-api'
 import { cn, fechaLargaAR } from '@/lib/utils'
 
@@ -38,7 +38,7 @@ export default function ReservarPage() {
     if (!dia || !dias.includes(ymd(dia))) setDia(dias[0] ? new Date(`${dias[0]}T12:00:00`) : undefined)
   }, [dias]) // eslint-disable-line react-hooks/exhaustive-deps
   const [dia, setDia] = useState<Date | undefined>()
-  const [slot, setSlot] = useState<{ start: string; hora: string } | null>(null)
+  const [slot, setSlot] = useState<Slot | null>(null)
   const [telefono, setTelefono] = useState('')
   const [nombre, setNombre] = useState('')
   const [motivo, setMotivo] = useState('')
@@ -81,6 +81,13 @@ export default function ReservarPage() {
     if (ps.length === 1) elegirProfesional(ps[0].id)
     else if (dentistId && !ps.some((p: any) => p.id === dentistId)) { setDentistId(''); setDisp(null) }
   }
+
+  // Dónde es el turno: el lugar elegido, o el del horario, o el único que hay
+  const lugar = sede
+    ?? info?.consultorios?.find((c: any) => c.id === slot?.consultorioId)
+    ?? (info?.consultorios?.length === 1 ? info.consultorios[0] : null)
+  const textoLugar = (l: any) => [l.nombre, [l.direccion, l.localidad].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
+  const lugarGeneral = !lugar && info?.consultorio?.direccion ? [info.consultorio.direccion, info.consultorio.localidad].filter(Boolean).join(', ') : ''
 
   const disponibles = useMemo(() => new Set(dias ?? []), [dias])
   const prof = info?.profesionales?.find((p: any) => p.id === dentistId)
@@ -149,7 +156,7 @@ export default function ReservarPage() {
 
   const resumen = slot && (
     <div className="flex items-center justify-between gap-2 bg-brand-50 border border-brand-200 rounded-xl px-4 py-3">
-      <p className="text-sm text-brand-900 first-letter:uppercase"><b>{fechaLarga(slot.start)} hs</b>{prof ? <><br />{prof.nombre}</> : null}{sede ? <><br />{sede.nombre}{sede.direccion ? ` · ${sede.direccion}` : ''}</> : null}</p>
+      <p className="text-sm text-brand-900 first-letter:uppercase"><b>{fechaLarga(slot.start)} hs</b>{prof ? <><br />{prof.nombre}</> : null}{lugar ? <><br />En {textoLugar(lugar)}</> : lugarGeneral ? <><br />En {lugarGeneral}</> : null}</p>
       <button onClick={() => setPaso('turno')} className="text-sm text-brand-700 underline">Cambiar</button>
     </div>
   )
@@ -164,7 +171,8 @@ export default function ReservarPage() {
           <div className="space-y-4">
             {variasSedes && (
               <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-700">Consultorio</p>
+                <p className="text-sm font-medium text-gray-700">¿En qué consultorio?</p>
+                {!sedeId && <p className="text-xs text-gray-500 -mt-1">Elegí dónde querés atenderte para ver los horarios.</p>}
                 <div className="grid gap-2">
                   {info.consultorios.map((c: any) => (
                     <div key={c.id} role="button" tabIndex={0} onClick={() => elegirSede(c.id)} onKeyDown={(e) => e.key === 'Enter' && elegirSede(c.id)} className={cn('cursor-pointer flex items-center gap-3 text-left px-4 py-3 rounded-xl border', sedeId === c.id ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:bg-gray-50')}>
@@ -228,6 +236,12 @@ export default function ReservarPage() {
                   </div>
                 )}
               </div>
+            )}
+            {slot && (lugar || lugarGeneral) && (
+              <p className="flex items-start gap-2 text-sm text-brand-900 bg-brand-50 border border-brand-200 rounded-xl px-3 py-2.5">
+                <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>Turno en <b>{lugar ? textoLugar(lugar) : lugarGeneral}</b>{lugar?.comoLlegar ? <> · <a href={lugar.comoLlegar} target="_blank" rel="noreferrer" className="underline">Cómo llegar</a></> : null}</span>
+              </p>
             )}
             <button disabled={!slot} onClick={() => { setPaso('datos'); setAviso('') }} className={boton}>Continuar</button>
           </div>
