@@ -1,4 +1,5 @@
 'use client'
+import { useDentists } from '@/hooks/useCatalog'
 import { FranjasEditor, errorFranjas, hhmm, useSedes, type Franja } from '@/components/settings/FranjasEditor'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { confirmar, pedirTexto } from '@/components/ui/dialogs'
@@ -69,10 +70,8 @@ export default function OdontologosPage() {
 
   const input = 'px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
-  const { data: dentists, isLoading } = useQuery<Dentist[]>({
-    queryKey: ['dentists'],
-    queryFn: async () => (await api.get('/dentists')).data,
-  })
+  const { data: dentistsRaw, isLoading } = useDentists()
+  const dentists = dentistsRaw as unknown as Dentist[] | undefined
 
   function abrirNuevo() {
     setEditing(null)

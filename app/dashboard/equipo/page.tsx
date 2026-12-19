@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 
 import { useState } from 'react'
@@ -9,7 +10,6 @@ import {
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { useUIStore } from '@/stores/ui.store'
-import ScheduleCard from '@/components/settings/ScheduleCard'
 
 interface TeamUser {
   id: string
@@ -37,7 +37,6 @@ export default function EquipoPage() {
   const [form, setForm] = useState({ nombre: '', apellido: '', email: '', matricula: '', especialidad: '' })
   const [cred, setCred] = useState<{ email: string; password: string; titulo: string } | null>(null)
   const [copied, setCopied] = useState(false)
-  const [abierto, setAbierto] = useState<string | null>(null)
 
   const { data: users, isLoading } = useQuery<TeamUser[]>({
     queryKey: ['team'],
@@ -165,10 +164,9 @@ export default function EquipoPage() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {u.dentistProfile && (
-                    <button onClick={() => setAbierto(abierto === u.id ? null : u.id)} title="Franja horaria"
-                      className={`p-2 rounded-lg hover:bg-gray-100 ${abierto === u.id ? 'text-indigo-600' : 'text-gray-500'}`}>
+                    <Link href="/dashboard/odontologos" title="Horarios (en Profesionales)" className="p-2 rounded-lg hover:bg-gray-100 text-gray-500">
                       <CalendarClock className="w-4 h-4" />
-                    </button>
+                    </Link>
                   )}
                   <button onClick={() => resetPassword.mutate(u)} title="Resetear contraseña"
                     className="p-2 rounded-lg text-gray-500 hover:bg-gray-100" disabled={resetPassword.isPending}>
@@ -182,11 +180,6 @@ export default function EquipoPage() {
                   )}
                 </div>
               </div>
-              {abierto === u.id && u.dentistProfile && (
-                <div className="px-4 pb-4">
-                  <ScheduleCard dentistId={u.dentistProfile.id} titulo={`Franja de ${u.nombre} ${u.apellido}`} />
-                </div>
-              )}
             </div>
           ))
         )}

@@ -11,6 +11,7 @@ import { es } from 'date-fns/locale'
 import { toast } from 'sonner'
 import Link from 'next/link'
 import api from '@/lib/api'
+import { exportarCSV } from '@/lib/exportar'
 import { usePatients } from '@/hooks/useData'
 import { useObrasSociales, useClinic } from '@/hooks/useCatalog'
 import { cn, formatDate, money, waLink } from '@/lib/utils'
@@ -123,15 +124,10 @@ export default function PacientesPage() {
         todos.push(...r.data)
         if (pg >= r.meta.totalPages) break
       }
-      const esc = (v: any) => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t }
-      const filas = [['Apellido', 'Nombre', 'DNI', 'WhatsApp', 'Email', 'Cobertura', 'Nacimiento', 'Última visita', 'Próximo turno', 'Saldo'],
+      exportarCSV(`pacientes${filtro ? `-${filtro}` : ''}.csv`, [['Apellido', 'Nombre', 'DNI', 'WhatsApp', 'Email', 'Cobertura', 'Nacimiento', 'Última visita', 'Próximo turno', 'Saldo'],
         ...todos.map((p) => [p.apellido, p.nombre, p.dni, p.telefonoWhatsapp, p.email, p.obraSocial ? osLabel(p.obraSocial) : 'Particular',
           p.fechaNacimiento ? formatDate(p.fechaNacimiento.slice(0, 10)) : '', p.ultimaVisita ? formatDate(p.ultimaVisita) : '',
-          p.proximoTurno ? formatDate(p.proximoTurno, 'dd/MM/yyyy HH:mm') : '', String(p.saldo ?? 0).replace('.', ',')])]
-      const csv = '\uFEFF' + filas.map((f) => f.map(esc).join(';')).join('\r\n')
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-      const a = document.createElement('a'); a.href = url; a.download = `pacientes${filtro ? `-${filtro}` : ''}.csv`; a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 2000)
+          p.proximoTurno ? formatDate(p.proximoTurno, 'dd/MM/yyyy HH:mm') : '', Number(p.saldo ?? 0)])])
       toast.success(`${todos.length} pacientes exportados`)
     } catch { toast.error('No se pudo exportar') } finally { setExportando(false) }
   }

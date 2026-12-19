@@ -1,4 +1,5 @@
 'use client'
+import { useObrasSociales } from '@/hooks/useCatalog'
 import { SkeletonBlock, SkeletonRows } from '@/components/ui/Skeleton'
 import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
@@ -59,10 +60,8 @@ function ObrasSocialesGestion() {
   const [notas, setNotas] = useState('')
   const [activo, setActivo] = useState(true)
 
-  const { data: obras, isLoading } = useQuery<ObraSocial[]>({
-    queryKey: ['obras-sociales'],
-    queryFn: async () => (await api.get('/obras-sociales')).data,
-  })
+  const { lista, isLoading } = useObrasSociales()
+  const obras = lista as unknown as ObraSocial[]
 
   const [precargando, setPrecargando] = useState(false)
   async function precargar() {

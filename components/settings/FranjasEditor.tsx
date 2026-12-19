@@ -2,14 +2,13 @@
 
 // Días y horarios de atención de un profesional. Cada día puede tener más de una franja,
 // cada una en un consultorio (ej: mañana en Berisso, tarde en La Plata).
-import { useQuery } from '@tanstack/react-query'
+import { useSedes } from '@/hooks/useCatalog'
 import { Plus, X, MapPin } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { TimeInput } from '@/components/ui/DateTime'
 
 export interface Franja { diaSemana: number; horaInicio: string; horaFin: string; duracionSlotMin: number; sedeId: string | null }
-export interface Sede { id: string; nombre: string; direccion: string | null; localidad: string | null }
 
 const DIAS = [
   { d: 1, l: 'Lunes' }, { d: 2, l: 'Martes' }, { d: 3, l: 'Miércoles' }, { d: 4, l: 'Jueves' },
@@ -19,9 +18,7 @@ const DURACIONES = [5, 10, 15, 20, 30, 40, 45, 60]
 
 export const hhmm = (v: any) => { const m = String(v ?? '').match(/(\d{2}):(\d{2})/); return m ? `${m[1]}:${m[2]}` : '' }
 
-export function useSedes() {
-  return useQuery<Sede[]>({ queryKey: ['sedes'], queryFn: async () => (await api.get('/sedes')).data, staleTime: 60_000 })
-}
+export { useSedes }
 
 // Controla que no haya franjas que se pisen el mismo día
 export function errorFranjas(f: Franja[]): string | null {

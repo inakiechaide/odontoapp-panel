@@ -8,11 +8,11 @@ import { es } from 'date-fns/locale'
 import { format } from 'date-fns'
 import { AlertCircle, CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Navigation } from 'lucide-react'
 import { publicApi } from '@/lib/public-api'
-import { cn } from '@/lib/utils'
+import { cn, fechaLargaAR } from '@/lib/utils'
 
 type Paso = 'turno' | 'datos' | 'listo'
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
-const fechaLarga = (iso: string) => new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+const fechaLarga = (iso: string) => fechaLargaAR(iso)
 
 export default function ReservarPage() {
   const { slug } = useParams<{ slug: string }>()

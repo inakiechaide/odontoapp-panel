@@ -10,6 +10,7 @@ import { es } from 'date-fns/locale'
 import { ChevronLeft, ChevronRight, Ban, Printer, Download, Lock, Unlock, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
+import { exportarCSV } from '@/lib/exportar'
 import { cn, formatTime, money, MEDIOS_PAGO, TIPOS_MOVIMIENTO, ymd } from '@/lib/utils'
 import { useDentists, dentistName } from '@/hooks/useCatalog'
 import { useUIStore } from '@/stores/ui.store'
@@ -20,18 +21,6 @@ import { pedirTexto } from '@/components/ui/dialogs'
 
 type Vista = 'dia' | 'periodo' | 'liquidacion'
 
-// Exporta filas a un CSV que Excel abre bien (separador ; y acentos)
-function exportarCSV(nombre: string, filas: (string | number)[][]) {
-  const esc = (v: string | number) => {
-    const t = typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? '')
-    return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
-  }
-  const csv = '\uFEFF' + filas.map((f) => f.map(esc).join(';')).join('\r\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url; a.download = nombre; a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
-}
 
 export default function CajaPage() {
   const [vista, setVista] = useState<Vista>('dia')

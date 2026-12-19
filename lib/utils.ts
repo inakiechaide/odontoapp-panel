@@ -179,3 +179,11 @@ h1{font-size:18px;margin:0 0 14px}.t{white-space:pre-wrap}@media print{body{marg
 <script>window.onload=function(){window.print()}</script></body></html>`)
   w.document.close()
 }
+
+// "lunes 21 de diciembre, 10:30" en hora argentina (páginas públicas y avisos)
+export function fechaLargaAR(iso: string | Date, corta = false) {
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires', weekday: corta ? 'short' : 'long', day: 'numeric', month: corta ? 'short' : 'long',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(iso))
+}

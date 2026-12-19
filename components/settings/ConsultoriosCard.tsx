@@ -13,7 +13,7 @@ import { useSedes } from '@/components/settings/FranjasEditor'
 const vacio = { nombre: '', direccion: '', localidad: '', telefono: '', indicaciones: '', mapsUrl: '' }
 const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
-export default function ConsultoriosCard() {
+export default function ConsultoriosCard({ embebido = false }: { embebido?: boolean }) {
   const qc = useQueryClient()
   const esAdmin = useUIStore((s) => s.user?.role) === 'ADMIN'
   const { data: sedes } = useSedes()
@@ -31,23 +31,23 @@ export default function ConsultoriosCard() {
     } catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo guardar') } finally { setSaving(false) }
   }
   async function borrar(s: any) {
-    if (!(await confirmar({ titulo: `Quitar ${s.nombre}`, mensaje: 'Los horarios que estaban en este consultorio quedan sin consultorio asignado. Los turnos no se borran.', aceptar: 'Quitar', peligro: true }))) return
+    if (!(await confirmar({ titulo: `Quitar ${s.nombre}`, mensaje: 'Los horarios que estaban en este lugar quedan sin lugar asignado. Los turnos no se borran.', aceptar: 'Quitar', peligro: true }))) return
     await api.delete(`/sedes/${s.id}`)
     qc.invalidateQueries({ queryKey: ['sedes'] })
   }
   const set = (k: string, v: string) => setEdit((p: any) => ({ ...p, [k]: v }))
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
+    <div className={embebido ? 'space-y-3' : 'bg-white rounded-xl border border-gray-200 p-5 space-y-4'}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-gray-900 flex items-center gap-2"><MapPin className="w-4 h-4 text-brand-600" /> Lugares de atención (consultorios)</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Solo si atienden en más de un lugar (ej: Berisso y La Plata). Después, en cada profesional elegís dónde atiende cada día y horario.</p>
+          <h2 className="font-semibold text-gray-900 flex items-center gap-2"><MapPin className="w-4 h-4 text-brand-600" /> Dónde atienden</h2>
+          <p className="text-sm text-gray-500 mt-0.5">La dirección del consultorio. Si atienden en más de un lugar (ej: Berisso y La Plata), agregá cada uno y en Profesionales elegís dónde atiende cada horario.</p>
         </div>
-        {esAdmin && !edit && <button onClick={() => setEdit({ ...vacio })} className="flex items-center gap-1.5 px-3 py-2 bg-brand-600 text-white text-sm rounded-lg hover:bg-brand-700"><Plus className="w-4 h-4" /> Agregar consultorio</button>}
+        {esAdmin && !edit && <button onClick={() => setEdit({ ...vacio })} className="flex items-center gap-1.5 px-3 py-2 bg-brand-600 text-white text-sm rounded-lg hover:bg-brand-700"><Plus className="w-4 h-4" /> {sedes?.length ? 'Agregar otro lugar' : 'Cargar dirección'}</button>}
       </div>
 
-      {!sedes?.length && !edit && <p className="text-sm text-gray-500">Si atienden en un solo lugar no hace falta cargar nada acá: se usa la dirección de Datos generales.</p>}
+      {!sedes?.length && !edit && <p className="text-sm text-gray-500">Todavía no está cargada la dirección. Cargala para que aparezca en presupuestos, certificados y el enlace de turnos (con el botón “Cómo llegar”).</p>}
 
       {!!sedes?.length && (
         <ul className="divide-y divide-gray-100">
@@ -71,9 +71,9 @@ export default function ConsultoriosCard() {
 
       {edit && (
         <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4 space-y-3">
-          <p className="text-sm font-semibold text-gray-900">{edit.id ? 'Editar consultorio' : 'Nuevo consultorio'}</p>
+          <p className="text-sm font-semibold text-gray-900">{edit.id ? 'Editar lugar' : sedes?.length ? 'Nuevo lugar de atención' : 'Dirección del consultorio'}</p>
           <div className="grid sm:grid-cols-2 gap-3">
-            <label className="block"><span className="block text-xs text-gray-500 mb-1">Nombre (lo ve el paciente)</span><input autoFocus value={edit.nombre} onChange={(e) => set('nombre', e.target.value)} placeholder="Ej: Berisso" className={input} /></label>
+            <label className="block"><span className="block text-xs text-gray-500 mb-1">Nombre del lugar (lo ve el paciente si hay más de uno)</span><input autoFocus value={edit.nombre} onChange={(e) => set('nombre', e.target.value)} placeholder="Ej: Berisso" className={input} /></label>
             <label className="block"><span className="block text-xs text-gray-500 mb-1">Teléfono</span><input value={edit.telefono} onChange={(e) => set('telefono', e.target.value)} inputMode="tel" className={input} /></label>
             <label className="block"><span className="block text-xs text-gray-500 mb-1">Dirección</span><input value={edit.direccion} onChange={(e) => set('direccion', e.target.value)} placeholder="Ej: Calle 8 N° 4120" className={input} /></label>
             <label className="block"><span className="block text-xs text-gray-500 mb-1">Localidad</span><input value={edit.localidad} onChange={(e) => set('localidad', e.target.value)} placeholder="Ej: Berisso" className={input} /></label>

@@ -79,6 +79,13 @@ export function useDentists() {
   })
 }
 
+export interface Sede { id: string; nombre: string; direccion: string | null; localidad: string | null; telefono?: string | null; indicaciones?: string | null; mapsUrl?: string | null; comoLlegar?: string | null }
+
+// Lugares de atención (consultorios). Fuente única en todo el panel.
+export function useSedes() {
+  return useQuery<Sede[]>({ queryKey: ['sedes'], queryFn: async () => (await api.get('/sedes')).data, staleTime: 60_000 })
+}
+
 export interface ClinicSettings {
   id: string | null
   nombre: string | null

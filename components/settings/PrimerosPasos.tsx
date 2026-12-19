@@ -7,19 +7,19 @@ import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Circle, X } from 'lucide-react'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { useClinic, useDentists } from '@/hooks/useCatalog'
+import { useClinic, useDentists, useObrasSociales, useTreatmentsCatalog } from '@/hooks/useCatalog'
 
 export default function PrimerosPasos() {
   const [oculto, setOculto] = useState(() => { try { return localStorage.getItem('odontoapp_primeros_pasos') === 'ok' } catch { return false } })
   const { data: clinic } = useClinic()
   const { data: dentists } = useDentists()
-  const { data: trats } = useQuery<any[]>({ queryKey: ['treatments'], queryFn: async () => (await api.get('/treatments')).data })
-  const { data: obras } = useQuery<any[]>({ queryKey: ['obras-sociales'], queryFn: async () => (await api.get('/obras-sociales')).data })
+  const { data: trats } = useTreatmentsCatalog()
+  const { lista: obras } = useObrasSociales()
   const { data: wa } = useQuery<any>({ queryKey: ['whatsapp', 'status'], queryFn: async () => (await api.get('/whatsapp/status')).data, staleTime: 60_000 })
   const { data: feriados } = useQuery<any[]>({ queryKey: ['feriados', new Date().getFullYear()], queryFn: async () => (await api.get('/feriados', { params: { anio: new Date().getFullYear() } })).data })
 
   const pasos = [
-    { ok: !!(clinic?.nombre && clinic?.telefono), t: 'Datos generales (nombre y teléfono)', href: '#consultorio' },
+    { ok: !!(clinic?.nombre && clinic?.telefono && clinic?.direccion), t: 'Consultorio: nombre, teléfono y dirección', href: '#consultorio' },
     { ok: !!clinic?.logoUrl, t: 'Logo para presupuestos e historia clínica', href: '#consultorio' },
     { ok: (dentists ?? []).some((d: any) => d.schedules?.some((s: any) => s.activo)), t: 'Profesionales con sus horarios de atención', href: '/dashboard/odontologos' },
     { ok: (trats ?? []).filter((t) => Number(t.precioArs ?? 0) > 0).length >= 3, t: 'Prestaciones con precio', href: '/dashboard/prestaciones' },

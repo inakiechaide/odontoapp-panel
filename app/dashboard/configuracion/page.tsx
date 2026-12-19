@@ -10,7 +10,6 @@ import ScheduleCard from '@/components/settings/ScheduleCard'
 import ClinicDataCard from '@/components/settings/ClinicDataCard'
 import TemplatesCard from '@/components/settings/TemplatesCard'
 import FeriadosCard from '@/components/settings/FeriadosCard'
-import ConsultoriosCard from '@/components/settings/ConsultoriosCard'
 import PrimerosPasos from '@/components/settings/PrimerosPasos'
 import ReservasOnlineCard from '@/components/settings/ReservasOnlineCard'
 import { useUIStore } from '@/stores/ui.store'
@@ -63,7 +62,6 @@ export default function ConfiguracionPage() {
 
       <PrimerosPasos />
       <div id="consultorio" className="scroll-mt-20"><ClinicDataCard /></div>
-      <div id="consultorios" className="scroll-mt-20"><ConsultoriosCard /></div>
       <div id="feriados" className="scroll-mt-20"><FeriadosCard /></div>
       <div id="turnos-online" className="scroll-mt-20"><ReservasOnlineCard /></div>
       <TemplatesCard />

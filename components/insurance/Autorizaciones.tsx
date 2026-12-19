@@ -8,7 +8,7 @@ import { Plus, FileCheck2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { cn, formatDate } from '@/lib/utils'
-import { useObrasSociales } from '@/hooks/useCatalog'
+import { useObrasSociales, useTreatmentsCatalog } from '@/hooks/useCatalog'
 import { SkeletonRows } from '@/components/ui/Skeleton'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { DateInput } from '@/components/ui/DateTime'
@@ -104,7 +104,7 @@ function NuevaAutorizacion({ onClose, onOk }: { onClose: () => void; onOk: () =>
   const [notas, setNotas] = useState('')
   const [saving, setSaving] = useState(false)
   const { data: res } = useQuery<any>({ queryKey: ['auth-pac', q], queryFn: async () => (await api.get('/patients', { params: { q, limit: 6 } })).data, enabled: q.length >= 2 && !pac })
-  const { data: trats } = useQuery<any[]>({ queryKey: ['treatments'], queryFn: async () => (await api.get('/treatments')).data })
+  const { data: trats } = useTreatmentsCatalog()
   const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
   async function guardar() {

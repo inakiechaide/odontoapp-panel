@@ -7,10 +7,10 @@ import { Globe, Check, X } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { dentistName } from '@/hooks/useCatalog'
-import { abrirWhatsApp, waLink } from '@/lib/utils'
+import { abrirWhatsApp, waLink, fechaLargaAR } from '@/lib/utils'
 import { pedirTexto } from '@/components/ui/dialogs'
 
-const fecha = (iso: string) => new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+const fecha = (iso: string) => fechaLargaAR(iso, true)
 
 export function PedidosOnline() {
   const qc = useQueryClient()

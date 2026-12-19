@@ -4,9 +4,10 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { AlertCircle, CalendarCheck, CalendarX, Loader2 } from 'lucide-react'
+import { fechaLargaAR } from '@/lib/utils'
 import { publicApi } from '@/lib/public-api'
 
-const fechaLarga = (iso: string) => new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+const fechaLarga = (iso: string) => fechaLargaAR(iso)
 
 export default function TurnoPage() {
   const { token } = useParams<{ token: string }>()
