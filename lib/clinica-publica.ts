@@ -8,10 +8,21 @@ export async function datosEnlaceTurnos(slug: string): Promise<{ nombre: string;
     const d = await r.json()
     return {
       nombre: d.consultorio?.nombre || 'Consultorio odontológico',
-      lugar: [d.consultorio?.direccion, d.consultorio?.localidad].filter(Boolean).join(', '),
+      lugar: lugares(d),
       profesionales: (d.profesionales ?? []).map((p: any) => p.nombre).filter(Boolean),
     }
   } catch {
     return null
   }
+}
+
+// Con varios consultorios se nombran todos ("Berisso y La Plata"); con uno, su dirección
+function lugares(d: any): string {
+  const cs: any[] = d.consultorios ?? []
+  if (cs.length > 1) {
+    const n = Array.from(new Set(cs.map((c) => c.localidad || c.nombre).filter(Boolean)))
+    return n.length > 1 ? `Consultorios en ${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}` : `${cs.length} consultorios en ${n[0] ?? ''}`.trim()
+  }
+  const c = cs[0] ?? d.consultorio
+  return [c?.direccion, c?.localidad].filter(Boolean).join(', ')
 }
