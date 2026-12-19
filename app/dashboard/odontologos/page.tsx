@@ -1,6 +1,6 @@
 'use client'
+import { FranjasEditor, errorFranjas, hhmm, useSedes, type Franja } from '@/components/settings/FranjasEditor'
 import { SkeletonRows } from '@/components/ui/Skeleton'
-import { TimeInput } from '@/components/ui/DateTime'
 import { confirmar, pedirTexto } from '@/components/ui/dialogs'
 
 import { useState } from 'react'
@@ -11,11 +11,12 @@ import api from '@/lib/api'
 
 // ── Tipos ─────────────────────────────────────────────────────────
 interface Schedule {
-  id?: string
   diaSemana: number
   horaInicio: string
   horaFin: string
   duracionSlotMin?: number
+  sedeId?: string | null
+  sede?: { id: string; nombre: string } | null
 }
 interface Dentist {
   id: string
@@ -63,7 +64,8 @@ export default function OdontologosPage() {
   const [honorarios, setHonorarios] = useState('')
   const [especialidad, setEspecialidad] = useState('')
   const [color, setColor] = useState(COLORES[0])
-  const [dias, setDias] = useState<DiaForm[]>(() => Array.from({ length: 7 }, diaVacio))
+  const [franjas, setFranjas] = useState<Franja[]>([])
+  const { data: sedes } = useSedes()
 
   const input = 'px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
@@ -75,12 +77,8 @@ export default function OdontologosPage() {
   function abrirNuevo() {
     setEditing(null)
     setNombre(''); setApellido(''); setMatricula(''); setEspecialidad(''); setColor(COLORES[0]); setHonorarios('')
-    // Lun-Vie por defecto activos 9-18
-    setDias(Array.from({ length: 7 }, (_, i) => {
-      const d = diaVacio()
-      if (i >= 1 && i <= 5) d.activo = true
-      return d
-    }))
+    // Lun-Vie por defecto 9-18
+    setFranjas([1, 2, 3, 4, 5].map((d) => ({ diaSemana: d, horaInicio: '09:00', horaFin: '18:00', duracionSlotMin: 30, sedeId: sedes?.[0]?.id ?? null })))
     setModalOpen(true)
   }
 
@@ -90,30 +88,13 @@ export default function OdontologosPage() {
     setMatricula(d.matricula ?? ''); setEspecialidad(d.especialidad ?? '')
     setHonorarios(d.porcentajeHonorarios != null ? String(Number(d.porcentajeHonorarios)) : '')
     setColor(d.colorAgenda ?? COLORES[0])
-    const base = Array.from({ length: 7 }, diaVacio)
-    for (const s of d.schedules) {
-      base[s.diaSemana] = {
-        activo: true,
-        horaInicio: timeStr(s.horaInicio),
-        horaFin: timeStr(s.horaFin),
-        duracionSlotMin: s.duracionSlotMin ?? 30,
-      }
-    }
-    setDias(base)
+    setFranjas(d.schedules.map((x) => ({ diaSemana: x.diaSemana, horaInicio: timeStr(x.horaInicio), horaFin: timeStr(x.horaFin), duracionSlotMin: x.duracionSlotMin ?? 30, sedeId: x.sedeId ?? null })))
     setModalOpen(true)
   }
 
   const saveMut = useMutation({
     mutationFn: async () => {
-      const schedules: Schedule[] = dias
-        .map((d, i) => ({ ...d, diaSemana: i }))
-        .filter((d) => d.activo)
-        .map((d) => ({
-          diaSemana: d.diaSemana,
-          horaInicio: d.horaInicio,
-          horaFin: d.horaFin,
-          duracionSlotMin: d.duracionSlotMin,
-        }))
+      const schedules = franjas.map((f) => ({ ...f, horaInicio: hhmm(f.horaInicio), horaFin: hhmm(f.horaFin) }))
       const body = {
         nombre, apellido,
         matricula: matricula || undefined,
@@ -149,18 +130,13 @@ export default function OdontologosPage() {
       toast.error('Nombre y apellido son obligatorios')
       return
     }
-    const algunDia = dias.some((d) => d.activo)
-    if (!algunDia) {
+    if (!franjas.length) {
       toast.error('Marcá al menos un día de atención')
       return
     }
-    // Validar que inicio < fin en los días activos
-    for (let i = 0; i < 7; i++) {
-      if (dias[i].activo && dias[i].horaInicio >= dias[i].horaFin) {
-        toast.error(`En ${DIAS[i]} la hora de inicio debe ser menor a la de fin`)
-        return
-      }
-    }
+    const err = errorFranjas(franjas.map((f) => ({ ...f, horaInicio: hhmm(f.horaInicio), horaFin: hhmm(f.horaFin) })))
+    if (err) { toast.error(err); return }
+    if (sedes?.length && franjas.some((f) => !f.sedeId)) { toast.error('Elegí el consultorio de cada horario'); return }
     saveMut.mutate()
   }
 
@@ -170,12 +146,7 @@ export default function OdontologosPage() {
     }
   }
 
-  function toggleDia(i: number) {
-    setDias((prev) => prev.map((d, idx) => (idx === i ? { ...d, activo: !d.activo } : d)))
-  }
-  function setDiaCampo(i: number, campo: keyof DiaForm, val: any) {
-    setDias((prev) => prev.map((d, idx) => (idx === i ? { ...d, [campo]: val } : d)))
-  }
+
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -208,7 +179,7 @@ export default function OdontologosPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {dentists.map((d) => {
-            const diasActivos = [...d.schedules].sort((a, b) => a.diaSemana - b.diaSemana)
+            const diasActivos = [...d.schedules].sort((a, b) => ((a.diaSemana + 6) % 7) - ((b.diaSemana + 6) % 7) || timeStr(a.horaInicio).localeCompare(timeStr(b.horaInicio)))
             return (
               <div key={d.id} className="bg-white rounded-xl border border-gray-200 p-5">
                 <div className="flex items-start gap-3">
@@ -255,12 +226,13 @@ export default function OdontologosPage() {
                     <p className="text-xs text-gray-400">Sin horarios de atención cargados</p>
                   ) : (
                     <div className="space-y-1">
-                      {diasActivos.map((s) => (
-                        <div key={s.diaSemana} className="flex items-center gap-2 text-xs text-gray-600">
+                      {diasActivos.map((s, k) => (
+                        <div key={k} className="flex flex-wrap items-center gap-x-2 text-xs text-gray-600">
                           <Clock className="w-3.5 h-3.5 text-gray-300" />
-                          <span className="w-16 font-medium">{DIAS[s.diaSemana]}</span>
+                          <span className="w-16 font-medium">{k > 0 && diasActivos[k - 1].diaSemana === s.diaSemana ? '' : DIAS[s.diaSemana]}</span>
                           <span>{timeStr(s.horaInicio)} – {timeStr(s.horaFin)}</span>
-                          <span className="text-gray-400">· turnos de {s.duracionSlotMin ?? 30}'</span>
+                          {s.sede && <span className="text-brand-700">· {s.sede.nombre}</span>}
+                          <span className="text-gray-400">· cada {s.duracionSlotMin ?? 30}'</span>
                         </div>
                       ))}
                     </div>
@@ -328,42 +300,7 @@ export default function OdontologosPage() {
               {/* Días y horarios */}
               <div>
                 <label className="text-sm font-medium text-gray-700 block mb-2">Días y horarios de atención</label>
-                <div className="space-y-2">
-                  {DIAS.map((dia, i) => (
-                    <div
-                      key={i}
-                      className={`flex items-center gap-3 p-2.5 rounded-lg border ${dias[i].activo ? 'border-brand-200 bg-brand-50/40' : 'border-gray-100'}`}
-                    >
-                      <button
-                        onClick={() => toggleDia(i)}
-                        className={`relative w-10 h-5 rounded-full transition-colors flex-shrink-0 ${dias[i].activo ? 'bg-brand-500' : 'bg-gray-300'}`}
-                      >
-                        <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${dias[i].activo ? 'translate-x-5' : ''}`} />
-                      </button>
-                      <span className="w-20 text-sm font-medium text-gray-700">{DIAS_CORTO[i]} <span className="hidden sm:inline">{dia.slice(3)}</span></span>
-                      {dias[i].activo ? (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <TimeInput value={dias[i].horaInicio} onChange={(e) => setDiaCampo(i, 'horaInicio', e.target.value)} className={`${input} w-28`} />
-                          <span className="text-gray-400 text-sm">a</span>
-                          <TimeInput value={dias[i].horaFin} onChange={(e) => setDiaCampo(i, 'horaFin', e.target.value)} className={`${input} w-28`} />
-                          <select
-                            value={dias[i].duracionSlotMin}
-                            onChange={(e) => setDiaCampo(i, 'duracionSlotMin', parseInt(e.target.value, 10))}
-                            className={`${input}`}
-                          >
-                            <option value={15}>15 min</option>
-                            <option value={20}>20 min</option>
-                            <option value={30}>30 min</option>
-                            <option value={45}>45 min</option>
-                            <option value={60}>60 min</option>
-                          </select>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-gray-300">No atiende</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <FranjasEditor value={franjas} onChange={setFranjas} />
               </div>
             </div>
 

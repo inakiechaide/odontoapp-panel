@@ -50,7 +50,7 @@ export function PedidosOnline() {
           <li key={a.id} className="px-4 py-2.5 flex flex-wrap items-center gap-2">
             <div className="flex-1 min-w-[200px]">
               <Link href={`/dashboard/pacientes/${a.patient?.id}`} className="text-sm font-medium text-gray-900 hover:underline">{a.patient?.apellido}, {a.patient?.nombre}</Link>
-              <p className="text-xs text-gray-600 first-letter:uppercase">{fecha(a.fechaHora)} · {dentistName(a.dentist)}{a.motivoConsulta ? ` · ${a.motivoConsulta}` : ''}</p>
+              <p className="text-xs text-gray-600 first-letter:uppercase">{fecha(a.fechaHora)} · {dentistName(a.dentist)}{a.sede ? ` · ${a.sede.nombre}` : ''}{a.motivoConsulta ? ` · ${a.motivoConsulta}` : ''}</p>
             </div>
             <button onClick={() => aprobar(a)} className="flex items-center gap-1 px-3 py-1.5 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700"><Check className="w-4 h-4" /> Confirmar</button>
             <button onClick={() => rechazar(a)} className="flex items-center gap-1 px-3 py-1.5 border border-gray-300 bg-white text-gray-700 text-sm rounded-lg hover:bg-gray-50"><X className="w-4 h-4" /> No</button>

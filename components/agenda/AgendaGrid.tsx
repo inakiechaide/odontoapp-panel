@@ -69,6 +69,7 @@ function TarjetaTurno({ id, x, y }: { id: string; x: number; y: number }) {
         <div className="space-y-1.5">
           <p className="font-semibold text-gray-900">{data.paciente}{data.primeraVez && <span className="ml-1.5 inline-flex items-center gap-0.5 text-[11px] font-medium text-brand-700"><Sparkles className="w-3 h-3" /> primera vez</span>}</p>
           {(data.motivo || data.tipo) && <p className="text-gray-700">{[data.tipo, data.motivo].filter(Boolean).join(' · ')}</p>}
+          {data.consultorio && <p className="text-xs text-brand-700">{data.consultorio}</p>}
           {data.alertas?.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {data.alertas.slice(0, 5).map((a: string) => <span key={a} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[11px]"><AlertTriangle className="w-3 h-3" />{a}</span>)}
@@ -222,6 +223,22 @@ function Column({
           <div className="absolute left-0 right-0 bg-gray-100/70 pointer-events-none" style={{ top: workFin / 60 * HOUR_HEIGHT, bottom: 0 }} />
         )}
         {agenda?.esFeriado && <div className="absolute inset-0 bg-red-50/60 pointer-events-none" />}
+
+        {/* Huecos entre franjas (ej: mañana en un consultorio y tarde en otro) y nombre del consultorio */}
+        {!agenda?.esFeriado && (() => {
+          const fr = [...(agenda?.franjas ?? [])].sort((x: any, y: any) => x.inicio.localeCompare(y.inicio))
+          return fr.map((f: any, k: number) => {
+            const ini = toMin(f.inicio)!; const finPrev = k > 0 ? toMin(fr[k - 1].fin)! : null
+            return (
+              <div key={`fr-${k}`}>
+                {finPrev != null && ini > finPrev && <div className="absolute left-0 right-0 bg-gray-100/70 pointer-events-none" style={{ top: finPrev / 60 * HOUR_HEIGHT, height: (ini - finPrev) / 60 * HOUR_HEIGHT }} />}
+                {f.sedeNombre && !compact && (
+                  <span className="absolute left-1 z-[5] pointer-events-none text-[10px] font-semibold uppercase tracking-wide text-brand-700/80 bg-white/80 rounded px-1" style={{ top: Math.max(0, ini) / 60 * HOUR_HEIGHT + 1 }}>{f.sedeNombre}</span>
+                )}
+              </div>
+            )
+          })
+        })()}
 
         {/* Celdas clickeables / destino de arrastre */}
         {hours.map((hour, i) =>

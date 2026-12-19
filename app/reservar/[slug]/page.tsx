@@ -20,8 +20,23 @@ export default function ReservarPage() {
   const [error, setError] = useState('')
   const [paso, setPaso] = useState<Paso>('turno')
   const [dentistId, setDentistId] = useState('')
-  const [disp, setDisp] = useState<Record<string, { start: string; hora: string }[]> | null>(null)
-  const dias = useMemo(() => (disp ? Object.keys(disp).sort() : null), [disp])
+  type Slot = { start: string; hora: string; consultorioId?: string | null }
+  const [disp, setDisp] = useState<Record<string, Slot[]> | null>(null)
+  const [sedeId, setSedeId] = useState<string | null>(null)
+  // Horarios del consultorio elegido (si hay uno solo o ninguno, todos)
+  const dispSede = useMemo(() => {
+    if (!disp) return null
+    if (!sedeId) return disp
+    const o: Record<string, Slot[]> = {}
+    for (const [d, l] of Object.entries(disp)) { const f = l.filter((x) => x.consultorioId === sedeId); if (f.length) o[d] = f }
+    return o
+  }, [disp, sedeId])
+  const dias = useMemo(() => (dispSede ? Object.keys(dispSede).sort() : null), [dispSede])
+  // Al cambiar de consultorio o profesional, queda marcado el primer día con lugar
+  useEffect(() => {
+    if (!dias) return
+    if (!dia || !dias.includes(ymd(dia))) setDia(dias[0] ? new Date(`${dias[0]}T12:00:00`) : undefined)
+  }, [dias]) // eslint-disable-line react-hooks/exhaustive-deps
   const [dia, setDia] = useState<Date | undefined>()
   const [slot, setSlot] = useState<{ start: string; hora: string } | null>(null)
   const [telefono, setTelefono] = useState('')
@@ -36,6 +51,7 @@ export default function ReservarPage() {
   useEffect(() => {
     publicApi(`/reservas/${slug}`).then((d) => {
       setInfo(d)
+      if (d.consultorios?.length === 1) setSedeId(d.consultorios[0].id)
       if (d.profesionales?.length === 1) {
         setDentistId(d.profesionales[0].id)
         if (d.disponibilidad) mostrar(d.disponibilidad)
@@ -44,10 +60,8 @@ export default function ReservarPage() {
     }).catch((e) => setError(e.message))
   }, [slug]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function mostrar(v: Record<string, { start: string; hora: string }[]>) {
+  function mostrar(v: Record<string, Slot[]>) {
     setDisp(v)
-    const primero = Object.keys(v).sort()[0]
-    setDia(primero ? new Date(`${primero}T12:00:00`) : undefined)
   }
   const cargarDisponibilidad = (id: string) =>
     publicApi(`/reservas/${slug}/disponibilidad?dentistId=${id}`).then(mostrar).catch((e) => { setDisp({}); setAviso(e.message) })
@@ -57,7 +71,16 @@ export default function ReservarPage() {
     setDentistId(id); setDisp(null); setDia(undefined); setSlot(null)
     cargarDisponibilidad(id)
   }
-  const horarios = dia && disp ? disp[ymd(dia)] ?? [] : null
+  const horarios = dia && dispSede ? dispSede[ymd(dia)] ?? [] : null
+  const variasSedes = (info?.consultorios?.length ?? 0) > 1
+  const sede = info?.consultorios?.find((c: any) => c.id === sedeId)
+  const profesVisibles = (info?.profesionales ?? []).filter((p: any) => !variasSedes || !sedeId || p.consultorios?.includes(sedeId))
+  function elegirSede(id: string) {
+    setSedeId(id); setSlot(null)
+    const ps = (info?.profesionales ?? []).filter((p: any) => p.consultorios?.includes(id))
+    if (ps.length === 1) elegirProfesional(ps[0].id)
+    else if (dentistId && !ps.some((p: any) => p.id === dentistId)) { setDentistId(''); setDisp(null) }
+  }
 
   const disponibles = useMemo(() => new Set(dias ?? []), [dias])
   const prof = info?.profesionales?.find((p: any) => p.id === dentistId)
@@ -88,7 +111,7 @@ export default function ReservarPage() {
             {info.consultorio.logoUrl && <img src={info.consultorio.logoUrl} alt="" className="h-12 w-auto object-contain" />}
             <div>
               <p className="font-semibold text-gray-900">{info.consultorio.nombre}</p>
-              <p className="text-xs text-gray-500">{[info.consultorio.direccion, info.consultorio.localidad].filter(Boolean).join(', ')}</p>
+              {(info.consultorios?.length ?? 0) < 2 && <p className="text-xs text-gray-500">{[info.consultorio.direccion, info.consultorio.localidad].filter(Boolean).join(', ')}</p>}
             </div>
           </div>
         )}
@@ -112,6 +135,9 @@ export default function ReservarPage() {
       <CheckCircle2 className="w-12 h-12 text-green-600 mx-auto" />
       <h1 className="text-xl font-bold text-gray-900">{resultado?.estado === 'SOLICITADO' ? '¡Pedido enviado!' : '¡Turno reservado!'}</h1>
       <p className="text-gray-700 first-letter:uppercase"><b>{fechaLarga(resultado.fechaHora)} hs</b><br />con {resultado.profesional}</p>
+      {resultado.consultorio && (
+        <p className="text-sm text-gray-700 bg-gray-50 rounded-xl px-3 py-2"><b>{resultado.consultorio.nombre}</b>{resultado.consultorio.direccion ? <><br />{[resultado.consultorio.direccion, resultado.consultorio.localidad].filter(Boolean).join(', ')}</> : null}{resultado.consultorio.indicaciones ? <><br /><span className="text-xs text-gray-500">{resultado.consultorio.indicaciones}</span></> : null}</p>
+      )}
       <p className="text-gray-600 text-sm">
         {resultado?.estado === 'SOLICITADO' ? 'El consultorio lo va a confirmar y te avisa por WhatsApp.' : 'Te esperamos.'}
       </p>
@@ -122,7 +148,7 @@ export default function ReservarPage() {
 
   const resumen = slot && (
     <div className="flex items-center justify-between gap-2 bg-brand-50 border border-brand-200 rounded-xl px-4 py-3">
-      <p className="text-sm text-brand-900 first-letter:uppercase"><b>{fechaLarga(slot.start)} hs</b>{prof ? <><br />{prof.nombre}</> : null}</p>
+      <p className="text-sm text-brand-900 first-letter:uppercase"><b>{fechaLarga(slot.start)} hs</b>{prof ? <><br />{prof.nombre}</> : null}{sede ? <><br />{sede.nombre}{sede.direccion ? ` · ${sede.direccion}` : ''}</> : null}</p>
       <button onClick={() => setPaso('turno')} className="text-sm text-brand-700 underline">Cambiar</button>
     </div>
   )
@@ -135,11 +161,24 @@ export default function ReservarPage() {
 
         {paso === 'turno' && (
           <div className="space-y-4">
-            {info.profesionales.length > 1 && (
+            {variasSedes && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-gray-700">Consultorio</p>
+                <div className="grid gap-2">
+                  {info.consultorios.map((c: any) => (
+                    <button key={c.id} onClick={() => elegirSede(c.id)} className={cn('text-left px-4 py-3 rounded-xl border', sedeId === c.id ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:bg-gray-50')}>
+                      <p className="font-medium text-gray-900">{c.nombre}</p>
+                      {(c.direccion || c.localidad) && <p className="text-xs text-gray-500">{[c.direccion, c.localidad].filter(Boolean).join(', ')}</p>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {(!variasSedes || sedeId) && profesVisibles.length > 1 && (
               <div className="space-y-2">
                 <p className="text-sm font-medium text-gray-700">Profesional</p>
                 <div className="grid gap-2">
-                  {info.profesionales.map((p: any) => (
+                  {profesVisibles.map((p: any) => (
                     <button key={p.id} onClick={() => elegirProfesional(p.id)} className={cn('text-left px-4 py-3 rounded-xl border', dentistId === p.id ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:bg-gray-50')}>
                       <p className="font-medium text-gray-900">{p.nombre}</p>
                       {p.especialidad && <p className="text-xs text-gray-500">{p.especialidad}</p>}
@@ -148,7 +187,7 @@ export default function ReservarPage() {
                 </div>
               </div>
             )}
-            {dentistId && (
+            {dentistId && (!variasSedes || sedeId) && (
               <div className="space-y-2">
                 <p className="text-sm font-medium text-gray-700">Día</p>
                 {dias === null ? <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 text-gray-300 animate-spin" /></div> : !dias.length ? (

@@ -46,6 +46,7 @@ export default function TurnoPage() {
                 <p className="text-sm text-gray-500">{t.paciente ? `${t.paciente}, tu turno` : 'Tu turno'}</p>
                 <p className={`text-xl font-bold first-letter:uppercase ${t.estado === 'CANCELADO' ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{fechaLarga(t.fechaHora)} hs</p>
                 <p className="text-gray-700">con {t.profesional}</p>
+                {t.lugar && <p className="text-sm text-gray-600 mt-1"><b>{t.lugar.nombre}</b>{t.lugar.direccion ? ` · ${[t.lugar.direccion, t.lugar.localidad].filter(Boolean).join(', ')}` : ''}{t.lugar.indicaciones ? <><br /><span className="text-xs">{t.lugar.indicaciones}</span></> : null}</p>}
               </div>
               <p className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${t.estado === 'CANCELADO' ? 'bg-gray-100 text-gray-600' : t.estado === 'POR_CONFIRMAR' ? 'bg-amber-50 text-amber-800' : 'bg-green-50 text-green-800'}`}>
                 {t.estado === 'CANCELADO' ? 'Cancelado' : t.estado === 'POR_CONFIRMAR' ? 'Esperando confirmación del consultorio' : 'Confirmado'}
