@@ -3,14 +3,14 @@
 // Consultorios donde se atiende (ej: Berisso y La Plata). Cada horario de un profesional se asigna a uno.
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Building2, Plus, Pencil, Trash2, MapPin } from 'lucide-react'
+import { Building2, Plus, Pencil, Trash2, MapPin, Navigation } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { useUIStore } from '@/stores/ui.store'
 import { confirmar } from '@/components/ui/dialogs'
 import { useSedes } from '@/components/settings/FranjasEditor'
 
-const vacio = { nombre: '', direccion: '', localidad: '', telefono: '', indicaciones: '' }
+const vacio = { nombre: '', direccion: '', localidad: '', telefono: '', indicaciones: '', mapsUrl: '' }
 const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500'
 
 export default function ConsultoriosCard() {
@@ -58,6 +58,7 @@ export default function ConsultoriosCard() {
                 <p className="font-medium text-gray-900">{s.nombre}</p>
                 <p className="text-sm text-gray-500">{[s.direccion, s.localidad, s.telefono].filter(Boolean).join(' · ') || 'Sin dirección cargada'}</p>
                 {s.indicaciones && <p className="text-xs text-gray-500">{s.indicaciones}</p>}
+                {s.comoLlegar && <a href={s.comoLlegar} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline mt-0.5"><Navigation className="w-3 h-3" /> Ver en Google Maps</a>}
               </div>
               {esAdmin && <>
                 <button onClick={() => setEdit({ ...vacio, ...Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v ?? ''])) })} className="p-1.5 text-gray-400 hover:text-brand-600" aria-label="Editar"><Pencil className="w-4 h-4" /></button>
@@ -77,6 +78,8 @@ export default function ConsultoriosCard() {
             <label className="block"><span className="block text-xs text-gray-500 mb-1">Dirección</span><input value={edit.direccion} onChange={(e) => set('direccion', e.target.value)} placeholder="Ej: Calle 8 N° 4120" className={input} /></label>
             <label className="block"><span className="block text-xs text-gray-500 mb-1">Localidad</span><input value={edit.localidad} onChange={(e) => set('localidad', e.target.value)} placeholder="Ej: Berisso" className={input} /></label>
           </div>
+          <label className="block"><span className="block text-xs text-gray-500 mb-1">Link de Google Maps (opcional)</span><input value={edit.mapsUrl} onChange={(e) => set('mapsUrl', e.target.value.trim())} inputMode="url" placeholder="https://maps.app.goo.gl/…" className={input} />
+            <span className="block text-[11px] text-gray-500 mt-1">En Google Maps buscá el consultorio → Compartir → Copiar vínculo. Si lo dejás vacío, se arma solo con la dirección.</span></label>
           <label className="block"><span className="block text-xs text-gray-500 mb-1">Indicaciones para llegar (opcional)</span><input value={edit.indicaciones} onChange={(e) => set('indicaciones', e.target.value)} placeholder="Ej: Timbre 2B, al lado de la farmacia" className={input} /></label>
           <div className="flex justify-end gap-2">
             <button onClick={() => setEdit(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>

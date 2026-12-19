@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation'
 import { DayPicker } from 'react-day-picker'
 import { es } from 'date-fns/locale'
 import { format } from 'date-fns'
-import { AlertCircle, CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { AlertCircle, CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Navigation } from 'lucide-react'
 import { publicApi } from '@/lib/public-api'
 import { cn } from '@/lib/utils'
 
@@ -111,7 +111,7 @@ export default function ReservarPage() {
             {info.consultorio.logoUrl && <img src={info.consultorio.logoUrl} alt="" className="h-12 w-auto object-contain" />}
             <div>
               <p className="font-semibold text-gray-900">{info.consultorio.nombre}</p>
-              {(info.consultorios?.length ?? 0) < 2 && <p className="text-xs text-gray-500">{[info.consultorio.direccion, info.consultorio.localidad].filter(Boolean).join(', ')}</p>}
+              {(info.consultorios?.length ?? 0) < 2 && <p className="text-xs text-gray-500">{[info.consultorio.direccion, info.consultorio.localidad].filter(Boolean).join(', ')}{info.consultorio.comoLlegar && !info.consultorios?.length ? <> · <a href={info.consultorio.comoLlegar} target="_blank" rel="noreferrer" className="text-brand-700 underline">Cómo llegar</a></> : null}</p>}
             </div>
           </div>
         )}
@@ -141,6 +141,7 @@ export default function ReservarPage() {
       <p className="text-gray-600 text-sm">
         {resultado?.estado === 'SOLICITADO' ? 'El consultorio lo va a confirmar y te avisa por WhatsApp.' : 'Te esperamos.'}
       </p>
+      {resultado.comoLlegar && <a href={resultado.comoLlegar} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 w-full py-3 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700"><Navigation className="w-4 h-4" /> Cómo llegar</a>}
       <a href={resultado.enlace} className="block w-full py-3 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50">Ver mi turno o cancelarlo</a>
       <p className="text-xs text-gray-500">Guardá esta página por si necesitás cancelarlo.</p>
     </div>,
@@ -166,10 +167,13 @@ export default function ReservarPage() {
                 <p className="text-sm font-medium text-gray-700">Consultorio</p>
                 <div className="grid gap-2">
                   {info.consultorios.map((c: any) => (
-                    <button key={c.id} onClick={() => elegirSede(c.id)} className={cn('text-left px-4 py-3 rounded-xl border', sedeId === c.id ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:bg-gray-50')}>
-                      <p className="font-medium text-gray-900">{c.nombre}</p>
-                      {(c.direccion || c.localidad) && <p className="text-xs text-gray-500">{[c.direccion, c.localidad].filter(Boolean).join(', ')}</p>}
-                    </button>
+                    <div key={c.id} role="button" tabIndex={0} onClick={() => elegirSede(c.id)} onKeyDown={(e) => e.key === 'Enter' && elegirSede(c.id)} className={cn('cursor-pointer flex items-center gap-3 text-left px-4 py-3 rounded-xl border', sedeId === c.id ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-gray-200 hover:bg-gray-50')}>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-900">{c.nombre}</p>
+                        {(c.direccion || c.localidad) && <p className="text-xs text-gray-500">{[c.direccion, c.localidad].filter(Boolean).join(', ')}</p>}
+                      </div>
+                      {c.comoLlegar && <a href={c.comoLlegar} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="shrink-0 flex items-center gap-1 text-xs text-brand-700 underline"><Navigation className="w-3.5 h-3.5" /> Mapa</a>}
+                    </div>
                   ))}
                 </div>
               </div>

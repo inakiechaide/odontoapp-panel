@@ -51,6 +51,7 @@ export default function TurnoPage() {
               <p className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${t.estado === 'CANCELADO' ? 'bg-gray-100 text-gray-600' : t.estado === 'POR_CONFIRMAR' ? 'bg-amber-50 text-amber-800' : 'bg-green-50 text-green-800'}`}>
                 {t.estado === 'CANCELADO' ? 'Cancelado' : t.estado === 'POR_CONFIRMAR' ? 'Esperando confirmación del consultorio' : 'Confirmado'}
               </p>
+              {t.estado !== 'CANCELADO' && t.comoLlegar && <a href={t.comoLlegar} target="_blank" rel="noreferrer" className="block w-full py-3 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700">Cómo llegar</a>}
               {t.puedeCancelar && !confirmando && (
                 <button onClick={() => setConfirmando(true)} className="w-full py-3 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50">No puedo ir, cancelar turno</button>
               )}
