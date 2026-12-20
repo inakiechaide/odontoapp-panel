@@ -171,7 +171,7 @@ export default function RecordatoriosPage() {
             {preview && (
               preview.whatsappConectado
                 ? <span className="flex items-center gap-1 text-xs text-green-700"><Wifi className="w-3.5 h-3.5" /> WhatsApp conectado</span>
-                : <Link href="/dashboard/configuracion" className="flex items-center gap-1 text-xs text-red-600 underline"><WifiOff className="w-3.5 h-3.5" /> WhatsApp desconectado</Link>
+                : <Link href="/dashboard/configuracion?s=whatsapp" className="flex items-center gap-1 text-xs text-red-600 underline"><WifiOff className="w-3.5 h-3.5" /> WhatsApp desconectado</Link>
             )}
           </div>
           <div className="flex bg-gray-100 rounded-lg p-0.5 w-fit">

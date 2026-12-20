@@ -248,7 +248,7 @@ export default function InboxPage() {
           <div className="px-4 py-3 border-t border-gray-100 bg-white">
             {waEstado && !waEstado.connected && selected.status !== 'CERRADO' && (
               <p className="mb-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg py-2 px-3">
-                WhatsApp no está conectado: los mensajes no salen hasta que lo conectes. <Link href="/dashboard/configuracion#whatsapp" className="underline font-medium">Conectar</Link>
+                WhatsApp no está conectado: los mensajes no salen hasta que lo conectes. <Link href="/dashboard/configuracion?s=whatsapp" className="underline font-medium">Conectar</Link>
               </p>
             )}
             {selected.status === 'CERRADO' ? (

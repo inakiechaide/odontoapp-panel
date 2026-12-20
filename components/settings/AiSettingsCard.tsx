@@ -161,10 +161,10 @@ export default function AiSettingsCard() {
           <span className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center">
             <Bot className="w-4.5 h-4.5 text-indigo-600" />
           </span>
-          Inteligencia de Sofía
+          Respuestas automáticas
         </h2>
         <p className="text-sm text-gray-500 mt-1">
-          Elegí el modelo, cómo responde y la voz. Se aplica a los próximos mensajes, sin reiniciar nada.
+          Qué pasa cuando un paciente escribe al WhatsApp del consultorio. Se aplica a los próximos mensajes.
         </p>
       </div>
 
@@ -176,8 +176,8 @@ export default function AiSettingsCard() {
           <section className="pb-2">
             <div className="flex items-center justify-between py-2">
               <div>
-                <p className="text-sm font-medium text-gray-900">Respuestas automáticas</p>
-                <p className="text-xs text-gray-400">IA conversacional, menú por opciones, o apagado</p>
+                <p className="text-sm font-medium text-gray-900">Modo</p>
+                <p className="text-xs text-gray-500">{botMode === 'IA' ? 'Una asistente con IA conversa y da turnos.' : botMode === 'CODE' ? 'Un menú con opciones numeradas para pedir turno.' : 'Nadie contesta solo: respondés vos desde WhatsApp del panel.'}</p>
               </div>
               <div className="flex rounded-lg border border-gray-200 overflow-hidden">
                 {(([['IA', 'IA'], ['CODE', 'Menú'], ['OFF', 'Apagado']]) as [BotMode, string][]).map(([m, label]) => (
@@ -190,11 +190,12 @@ export default function AiSettingsCard() {
             </div>
             {botMode === 'OFF' && (
               <p className="text-xs text-amber-600 mt-1">
-                El bot no responde los mensajes entrantes. Los recordatorios se siguen enviando normalmente.
+                Los recordatorios y los pedidos de confirmación salen igual, y el "SÍ" del paciente confirma el turno.
               </p>
             )}
           </section>
 
+          {botMode === 'IA' && (<>
           {/* MODELO */}
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">Modelo de IA</h3>
@@ -322,6 +323,8 @@ export default function AiSettingsCard() {
               </div>
             )}
           </section>
+
+          </>)}
 
           {/* GUARDAR */}
           <div className="pt-2 border-t border-gray-100 flex items-center gap-3">

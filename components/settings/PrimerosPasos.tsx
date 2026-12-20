@@ -20,13 +20,13 @@ export default function PrimerosPasos() {
   const { data: feriados } = useQuery<any[]>({ queryKey: ['feriados', new Date().getFullYear()], queryFn: async () => (await api.get('/feriados', { params: { anio: new Date().getFullYear() } })).data })
 
   const pasos = [
-    { ok: !!(clinic?.nombre && clinic?.telefono && clinic?.direccion), t: 'Consultorio: nombre, teléfono y dirección', href: '#consultorio' },
-    { ok: !!clinic?.logoUrl, t: 'Logo para presupuestos e historia clínica', href: '#consultorio' },
+    { ok: !!(clinic?.nombre && clinic?.telefono && clinic?.direccion), t: 'Consultorio: nombre, teléfono y dirección', href: '/dashboard/configuracion?s=consultorio' },
+    { ok: !!clinic?.logoUrl, t: 'Logo para presupuestos e historia clínica', href: '/dashboard/configuracion?s=consultorio' },
     { ok: (dentists ?? []).some((d: any) => d.schedules?.some((s: any) => s.activo)), t: 'Profesionales con sus horarios de atención', href: '/dashboard/odontologos' },
     { ok: (trats ?? []).filter((t) => Number(t.precioArs ?? 0) > 0).length >= 3, t: 'Prestaciones con precio', href: '/dashboard/prestaciones' },
     { ok: (obras ?? []).length > 0, t: 'Obras sociales con las que trabajás', href: '/dashboard/obras-sociales' },
-    { ok: (feriados ?? []).length > 0, t: 'Feriados del año', href: '#feriados' },
-    { ok: !!wa?.connected, t: 'WhatsApp conectado para recordatorios', href: '#whatsapp' },
+    { ok: (feriados ?? []).length > 0, t: 'Feriados del año', href: '/dashboard/configuracion?s=agenda' },
+    { ok: !!wa?.connected, t: 'WhatsApp conectado para recordatorios', href: '/dashboard/configuracion?s=whatsapp' },
   ]
   const hechos = pasos.filter((p) => p.ok).length
   if (oculto || !clinic) return null
@@ -34,14 +34,14 @@ export default function PrimerosPasos() {
     <div className="bg-white rounded-xl border border-brand-200 p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-gray-900">Primeros pasos</h2>
-          <p className="text-sm text-gray-500">{hechos === pasos.length ? '¡Todo listo! Ya podés ocultar esta lista.' : `${hechos} de ${pasos.length} listos`}</p>
+          <h2 className="font-semibold text-gray-900">{hechos === pasos.length ? '¡Configuración completa!' : `Para dejar todo listo: te faltan ${pasos.length - hechos} paso${pasos.length - hechos > 1 ? 's' : ''}`}</h2>
+          <p className="text-sm text-gray-500">{hechos === pasos.length ? 'Ya podés ocultar este aviso.' : `${hechos} de ${pasos.length} listos`}</p>
         </div>
         <button onClick={() => { setOculto(true); try { localStorage.setItem('odontoapp_primeros_pasos', 'ok') } catch { /* */ } }} aria-label="Ocultar" className="text-gray-400 hover:text-gray-700"><X className="w-4 h-4" /></button>
       </div>
       <div className="h-1.5 rounded-full bg-gray-100 my-3"><div className="h-1.5 rounded-full bg-brand-500" style={{ width: `${(hechos / pasos.length) * 100}%` }} /></div>
       <ul className="space-y-1.5">
-        {pasos.map((p) => (
+        {pasos.filter((p) => !p.ok).map((p) => (
           <li key={p.t}>
             <Link href={p.href} className={cn('flex items-center gap-2 text-sm', p.ok ? 'text-gray-500' : 'text-gray-900 hover:text-brand-700')}>
               {p.ok ? <CheckCircle2 className="w-4 h-4 text-green-600" /> : <Circle className="w-4 h-4 text-gray-300" />}
