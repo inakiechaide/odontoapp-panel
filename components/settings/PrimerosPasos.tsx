@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Circle, X } from 'lucide-react'
 import api from '@/lib/api'
+import { useWhatsappEstado } from '@/lib/whatsapp'
 import { cn } from '@/lib/utils'
 import { useClinic, useDentists, useObrasSociales, useTreatmentsCatalog } from '@/hooks/useCatalog'
 
@@ -15,7 +16,7 @@ export default function PrimerosPasos() {
   const { data: dentists } = useDentists()
   const { data: trats } = useTreatmentsCatalog()
   const { lista: obras } = useObrasSociales()
-  const { data: wa } = useQuery<any>({ queryKey: ['whatsapp', 'status'], queryFn: async () => (await api.get('/whatsapp/status')).data, staleTime: 60_000 })
+  const { data: wa } = useWhatsappEstado()
   const { data: feriados } = useQuery<any[]>({ queryKey: ['feriados', new Date().getFullYear()], queryFn: async () => (await api.get('/feriados', { params: { anio: new Date().getFullYear() } })).data })
 
   const pasos = [

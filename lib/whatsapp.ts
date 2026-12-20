@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { useQuery } from '@tanstack/react-query'
 import api from '@/lib/api'
 import { waLink } from '@/lib/utils'
 
@@ -6,6 +7,16 @@ import { waLink } from '@/lib/utils'
 // Solo dice "enviado" si el servidor confirmó que salió; si WhatsApp no está conectado lo avisa
 // y ofrece mandarlo a mano desde el WhatsApp de la compu o el celular.
 export type ResultadoWA = 'enviado' | 'no-conectado' | 'error'
+
+// Estado de la conexión, compartido por todo el panel (una sola consulta en caché)
+export function useWhatsappEstado(refetchInterval?: number) {
+  return useQuery<{ connected: boolean; qr: string | null; qrDataUrl?: string; phone?: string }>({
+    queryKey: ['whatsapp', 'status'],
+    queryFn: async () => (await api.get('/whatsapp/status')).data,
+    staleTime: 30_000,
+    refetchInterval,
+  })
+}
 
 export async function whatsappConectado(): Promise<boolean> {
   try { return !!(await api.get('/whatsapp/status')).data?.connected } catch { return false }

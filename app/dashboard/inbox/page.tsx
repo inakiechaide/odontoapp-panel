@@ -6,6 +6,8 @@ import { Send, MessageSquare, User, Phone, CheckCircle, Plus, X, ArrowLeft } fro
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import api from '@/lib/api'
+import Link from 'next/link'
+import { useWhatsappEstado } from '@/lib/whatsapp'
 
 interface Conversation {
   id: string
@@ -42,6 +44,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 export default function InboxPage() {
   const qc = useQueryClient()
+  const { data: waEstado } = useWhatsappEstado(30_000)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [showNewMsg, setShowNewMsg] = useState(false)
@@ -243,6 +246,11 @@ export default function InboxPage() {
           </div>
 
           <div className="px-4 py-3 border-t border-gray-100 bg-white">
+            {waEstado && !waEstado.connected && selected.status !== 'CERRADO' && (
+              <p className="mb-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg py-2 px-3">
+                WhatsApp no está conectado: los mensajes no salen hasta que lo conectes. <Link href="/dashboard/configuracion#whatsapp" className="underline font-medium">Conectar</Link>
+              </p>
+            )}
             {selected.status === 'CERRADO' ? (
               <p className="text-center text-sm text-gray-400">Conversación cerrada</p>
             ) : selected.status === 'BOT' ? (

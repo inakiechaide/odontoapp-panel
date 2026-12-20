@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Wifi, WifiOff, RefreshCw, Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import api from '@/lib/api'
+import { useWhatsappEstado } from '@/lib/whatsapp'
 import AiSettingsCard from '@/components/settings/AiSettingsCard'
 import ChangePasswordCard from '@/components/settings/ChangePasswordCard'
 import ScheduleCard from '@/components/settings/ScheduleCard'
@@ -38,14 +39,7 @@ export default function ConfiguracionPage() {
 
   const user = useUIStore((s) => s.user)
 
-  const { data: waStatus, refetch, isRefetching, dataUpdatedAt } = useQuery<WAStatus>({
-    queryKey: ['whatsapp', 'status'],
-    queryFn: async () => {
-      const res = await api.get('/whatsapp/status')
-      return res.data
-    },
-    refetchInterval: 10_000, // refrescar cada 10 segundos
-  })
+  const { data: waStatus, refetch, isRefetching, dataUpdatedAt } = useWhatsappEstado(10_000) // refrescar cada 10 segundos
 
   // Countdown visual hasta próximo refresh
   useEffect(() => {
