@@ -12,6 +12,7 @@ import {
   Percent, UserX, Wallet, Armchair, Send, Check, Loader2,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { enviarWhatsApp, whatsappConectado } from '@/lib/whatsapp'
 import api from '@/lib/api'
 import { cn, formatTime, money, STATUS_COLORS, STATUS_LABELS } from '@/lib/utils'
 import { useLowStockAlerts } from '@/hooks/useData'
@@ -99,14 +100,8 @@ export default function DashboardPage() {
   async function pedirConfirmacion(a: any) {
     if (!a.patient?.telefonoWhatsapp) return toast.error('El paciente no tiene WhatsApp cargado')
     setEnviando(a.id)
-    try {
-      await api.post('/whatsapp/send', { phone: a.patient.telefonoWhatsapp, message: mensajeConfirmacion(a) })
-      toast.success(`Pedido de confirmación enviado a ${a.patient.nombre}`)
-    } catch {
-      toast.error('No se pudo enviar el WhatsApp')
-    } finally {
-      setEnviando(null)
-    }
+    await enviarWhatsApp(a.patient.telefonoWhatsapp, mensajeConfirmacion(a), { exito: `Pedido de confirmación enviado a ${a.patient.nombre}` })
+    setEnviando(null)
   }
 
   async function pedirATodos() {
@@ -114,14 +109,17 @@ export default function DashboardPage() {
     if (!con.length) return toast.error('Ninguno tiene WhatsApp cargado')
     if (!(await confirmar({ titulo: `¿Pedir confirmación a ${con.length} paciente${con.length > 1 ? 's' : ''}?`, mensaje: 'Se mandan por WhatsApp de a uno, con unos segundos de pausa entre cada uno.', aceptar: 'Enviar' }))) return
     setEnviando('todos')
+    if (!(await whatsappConectado())) { setEnviando(null); return toast.error('No se envió nada: WhatsApp no está conectado', { description: 'Conectalo en Configuración y volvé a intentar.' }) }
     let ok = 0
     for (let i = 0; i < con.length; i++) {
       const a = con[i]
       if (i > 0) await new Promise((r) => setTimeout(r, 3000 + Math.random() * 3000))
-      try { await api.post('/whatsapp/send', { phone: a.patient.telefonoWhatsapp, message: mensajeConfirmacion(a) }); ok++ } catch { /* sigue */ }
+      if ((await enviarWhatsApp(a.patient.telefonoWhatsapp, mensajeConfirmacion(a), { silencioso: true })) === 'enviado') ok++
     }
     setEnviando(null)
-    toast.success(`Pedidos enviados: ${ok} de ${con.length}`)
+    if (ok === con.length) toast.success(`Pedidos enviados: ${ok} de ${con.length}`)
+    else if (ok) toast.warning(`Se enviaron ${ok} de ${con.length}. Los demás no salieron (revisá que WhatsApp siga conectado).`)
+    else toast.error('No se envió ninguno: revisá que WhatsApp esté conectado')
   }
 
   const pct = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v)}%`)

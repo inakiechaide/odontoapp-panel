@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from 'use-debounce'
 import { X, Search, Clock, User, Calendar, Stethoscope, FileText, UserPlus, ArrowLeft, AlertTriangle, MessageCircle, ClipboardList } from 'lucide-react'
 import { toast } from 'sonner'
+import { enviarWhatsApp } from '@/lib/whatsapp'
 import { addMinutes, parseISO, format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import api from '@/lib/api'
@@ -141,12 +142,7 @@ export function NewAppointmentModal() {
     const lugar = clinic?.nombre ? ` en ${clinic.nombre}` : ''
     const dir = clinic?.direccion ? ` (${clinic.direccion})` : ''
     const message = `Hola ${selectedPatient.nombre}! Te confirmamos tu turno${lugar} el ${format(fechaHora, "EEEE d/MM 'a las' HH:mm", { locale: es })} hs con ${dentistName(prof)}${dir}. Si no podés asistir, avisanos por este medio. ¡Te esperamos! 🦷`
-    try {
-      await api.post('/whatsapp/send', { phone: selectedPatient.telefonoWhatsapp, message })
-      toast.success('Confirmación enviada por WhatsApp')
-    } catch {
-      toast.error('El turno se creó, pero no se pudo enviar el WhatsApp')
-    }
+    await enviarWhatsApp(selectedPatient.telefonoWhatsapp, message, { exito: 'Confirmación enviada por WhatsApp' })
   }
 
   const handleSubmit = async () => {

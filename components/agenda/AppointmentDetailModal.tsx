@@ -13,6 +13,7 @@ import {
   Armchair, Stethoscope, CalendarClock, CircleDollarSign, FileText, Save,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { enviarWhatsApp } from '@/lib/whatsapp'
 import api from '@/lib/api'
 import { useUIStore } from '@/stores/ui.store'
 import { useUpdateAppointmentStatus } from '@/hooks/useAppointments'
@@ -216,16 +217,8 @@ export function AppointmentDetailModal() {
     if (!appt?.patient?.telefonoWhatsapp) return toast.error('El paciente no tiene WhatsApp cargado')
     if (!waMsg.trim()) return toast.error('Escribí un mensaje o elegí una plantilla')
     setBusy(true)
-    try {
-      await api.post('/whatsapp/send', { phone: appt.patient.telefonoWhatsapp, message: waMsg.trim() })
-      toast.success('Mensaje enviado por WhatsApp')
-      setPanel('main')
-      setWaMsg('')
-    } catch {
-      toast.error('No se pudo enviar el mensaje')
-    } finally {
-      setBusy(false)
-    }
+    if ((await enviarWhatsApp(appt.patient.telefonoWhatsapp, waMsg.trim())) === 'enviado') { setPanel('main'); setWaMsg('') }
+    setBusy(false)
   }
 
   const alertas = appt ? alertasDe(appt.anamnesis, appt.patient?.alergias) : []

@@ -31,7 +31,7 @@ export function PedidosOnline() {
     } catch (e: any) { toast.error(e?.response?.data?.message || 'No se pudo confirmar') }
   }
   async function rechazar(a: any) {
-    const motivo = await pedirTexto({ titulo: 'No aprobar el pedido', mensaje: 'El horario queda libre y le avisamos por WhatsApp.', etiqueta: 'Mensaje para el paciente (opcional)', placeholder: 'Ej: ese día no atendemos primeras consultas', aceptar: 'No aprobar', peligro: true })
+    const motivo = await pedirTexto({ titulo: 'No aprobar el pedido', mensaje: 'El horario queda libre y se le avisa al paciente por WhatsApp (si no está conectado, se abre para mandarlo a mano).', etiqueta: 'Mensaje para el paciente (opcional)', placeholder: 'Ej: ese día no atendemos primeras consultas', aceptar: 'No aprobar', peligro: true })
     if (motivo === null) return
     try {
       await abrirWhatsApp(async () => {

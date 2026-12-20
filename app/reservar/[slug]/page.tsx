@@ -140,13 +140,13 @@ export default function ReservarPage() {
   if (paso === 'listo') return wrap(
     <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center space-y-3">
       <CheckCircle2 className="w-12 h-12 text-green-600 mx-auto" />
-      <h1 className="text-xl font-bold text-gray-900">{resultado?.estado === 'SOLICITADO' ? '¡Pedido enviado!' : '¡Turno reservado!'}</h1>
+      <h1 className="text-xl font-bold text-gray-900">{resultado?.estado === 'SOLICITADO' ? '¡Pedido recibido!' : '¡Turno reservado!'}</h1>
       <p className="text-gray-700 first-letter:uppercase"><b>{fechaLarga(resultado.fechaHora)} hs</b><br />con {resultado.profesional}</p>
       {resultado.consultorio && (
         <p className="text-sm text-gray-700 bg-gray-50 rounded-xl px-3 py-2"><b>{resultado.consultorio.nombre}</b>{resultado.consultorio.direccion ? <><br />{[resultado.consultorio.direccion, resultado.consultorio.localidad].filter(Boolean).join(', ')}</> : null}{resultado.consultorio.indicaciones ? <><br /><span className="text-xs text-gray-500">{resultado.consultorio.indicaciones}</span></> : null}</p>
       )}
       <p className="text-gray-600 text-sm">
-        {resultado?.estado === 'SOLICITADO' ? 'El consultorio lo va a confirmar y te avisa por WhatsApp.' : 'Te esperamos.'}
+        {resultado?.estado === 'SOLICITADO' ? 'El consultorio lo va a confirmar. Podés ver si ya está confirmado en «Ver mi turno».' : 'Te esperamos.'}
       </p>
       {resultado.comoLlegar && <a href={resultado.comoLlegar} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 w-full py-3 bg-brand-600 text-white font-semibold rounded-xl hover:bg-brand-700"><Navigation className="w-4 h-4" /> Cómo llegar</a>}
       <a href={resultado.enlace} className="block w-full py-3 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50">Ver mi turno o cancelarlo</a>
